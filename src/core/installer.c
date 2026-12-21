@@ -82,6 +82,11 @@ static void scan_folders(const char *dir, SmmInstalledList *out)
 int smm_installed_scan(SmmInstalledList *out)
 {
     char dir[SMM_PATH];
+    if (smm_detect_loader() == SMM_LOADER_GDWEAVE) {
+        smm_gd_scan(out);
+        if (out->n > 1) qsort(out->v, (size_t)out->n, sizeof(SmmInstalled), cmp_installed);
+        return out->n;
+    }
     if (!smm_mods_install_dir(dir, sizeof dir) || !smm_os_is_dir(dir)) return 0;
     scan_flat(dir, out);
     scan_folders(dir, out);
@@ -249,6 +254,10 @@ int smm_mod_install_thunderstore(const char *url, const char *folder_name, SmmPr
 int smm_mod_install_local(const char *dll_path)
 {
     char dir[SMM_PATH];
+    if (smm_detect_loader() == SMM_LOADER_GDWEAVE) {
+        smm_set_error("GDWeave mods need a folder with a manifest.json, a single dll can't be installed.");
+        return -1;
+    }
     if (!smm_mods_install_dir(dir, sizeof dir)) {
         smm_set_error("No game path set.");
         return -1;
@@ -272,6 +281,11 @@ static int trash(const char *path)
 int smm_mod_uninstall(const char *name)
 {
     char dir[SMM_PATH];
+    if (smm_detect_loader() == SMM_LOADER_GDWEAVE) {
+        int rc = smm_gd_uninstall(name);
+        smm_mod_version_delete(name);
+        return rc;
+    }
     if (!smm_mods_install_dir(dir, sizeof dir)) return -1;
     char folder[SMM_PATH];
     smm_join(folder, sizeof folder, dir, name);
@@ -316,6 +330,7 @@ static int set_folder_enabled(const char *folder, int enabled)
 static int toggle(const char *name, int enable)
 {
     char dir[SMM_PATH];
+    if (smm_detect_loader() == SMM_LOADER_GDWEAVE) return smm_gd_set_enabled(name, enable);
     if (!smm_mods_install_dir(dir, sizeof dir)) return -1;
     char folder[SMM_PATH];
     smm_join(folder, sizeof folder, dir, name);
@@ -398,7 +413,10 @@ int smm_mod_install(const SmmMod *m, SmmProgress *p)
     if (unsafe_component(m->dll_name)) return smm_op_fail(p, "%s has an invalid file name.", m->name);
     smm_mod_key(m, key, sizeof key);
     int rc;
-    if (m->source == SMM_SRC_THUNDERSTORE) rc = smm_mod_install_thunderstore(url, m->dll_name, p);
+    int gd = smm_detect_loader() == SMM_LOADER_GDWEAVE;
+    if (gd && m->source != SMM_SRC_THUNDERSTORE) return smm_op_fail(p, "%s isn't a GDWeave mod, only Thunderstore mods work for this game.", m->name);
+    if (gd) rc = smm_gd_install(m, p);
+    else if (m->source == SMM_SRC_THUNDERSTORE) rc = smm_mod_install_thunderstore(url, m->dll_name, p);
     else if (m->source == SMM_SRC_MONKEFORGE) rc = smm_mf_install(m, p);
     else rc = smm_mod_install_dll(url, key, p);
     if (rc != 0) return rc;
@@ -415,6 +433,11 @@ int smm_mod_is_installed(const SmmMod *m, const SmmInstalledList *inst)
 {
     (void)inst;
     if (m->source == SMM_SRC_MONKEFORGE) return smm_mf_is_installed(m);
+    if (smm_detect_loader() == SMM_LOADER_GDWEAVE) {
+        char game[SMM_PATH];
+        if (smm_gd_is_loader_package(m->dll_name)) return smm_game_dir(game, sizeof game) && smm_loader_installed(SMM_LOADER_GDWEAVE, game);
+        return m->source == SMM_SRC_THUNDERSTORE && smm_gd_is_installed(m->dll_name);
+    }
     char dir[SMM_PATH];
     if (!smm_mods_install_dir(dir, sizeof dir)) return 0;
     char p[SMM_PATH], fn[220];
@@ -436,6 +459,7 @@ int smm_mod_is_installed(const SmmMod *m, const SmmInstalledList *inst)
 int smm_mod_is_disabled(const SmmMod *m)
 {
     if (m->source == SMM_SRC_MONKEFORGE) return smm_mf_is_disabled(m);
+    if (smm_detect_loader() == SMM_LOADER_GDWEAVE) return m->source == SMM_SRC_THUNDERSTORE && smm_gd_is_disabled(m->dll_name);
     char dir[SMM_PATH];
     if (!smm_mods_install_dir(dir, sizeof dir)) return 0;
     char p[SMM_PATH], fn[240];
@@ -496,7 +520,7 @@ static void deps_walk(const SmmMod *m, const SmmMods *all, SmmStrs *visited, Smm
         smm_strip_dep_version(dep, full, sizeof full);
         if (smm_strs_find(visited, full, 1) >= 0) continue;
         smm_strs_add(visited, full);
-        if (smm_stristr(full, "BepInExPack") || smm_stristr(full, "MelonLoader")) continue;
+        if (smm_stristr(full, "BepInExPack") || smm_stristr(full, "MelonLoader") || smm_gd_is_loader_package(full)) continue;
         const SmmMod *d = find_full(all, full);
         if (!d || !d->download_url[0]) continue;
         if (!smm_mod_is_installed(d, NULL) && !smm_mod_is_disabled(d)) {
