@@ -186,6 +186,7 @@ int smm_mod_install_zip_file(const char *zip, const char *folder_name, SmmProgre
 int smm_loader_install_after(int kind, const char *game_dir, SmmProgress *p, void (*wipe)(void));
 int smm_sha256_file(const char *path, char *hex_out);
 
+int smm_gd_manifest_path(char *out, size_t n);
 int smm_gd_safe_id(const char *id);
 int smm_gd_safe_entry(const char *name);
 int smm_gd_check_zip(const SmmZip *z, long long max_total);

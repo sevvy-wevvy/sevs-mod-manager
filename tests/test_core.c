@@ -1606,6 +1606,21 @@ static void test_webfishing(const char *work)
     }
     CHECK(files.n > 0 && !core && cfg);
     smm_strs_free(&files);
+    char packf[SMM_PATH];
+    CHECK(smm_pack_save("Fishing", "sev", NULL, packf, sizeof packf, NULL) == 0);
+    SmmManifest pm;
+    CHECK(smm_pack_read_manifest(packf, &pm) == 0);
+    CHECK(pm.loader_kind == SMM_LOADER_GDWEAVE && !strcmp(pm.game_slug, "webfishing") && smm_strs_find(&pm.mods, "toes-Socks", 0) >= 0);
+    smm_manifest_free(&pm);
+    SmmZip pz;
+    CHECK(smm_zip_open_file(&pz, packf) == 0);
+    CHECK(smm_zip_find(&pz, "gdweave_mods.json") >= 0 && smm_zip_find(&pz, "GDWeave/mods/Toes.Socks/socks.pck") >= 0 && smm_zip_find(&pz, "GDWeave/core/GDWeave.dll") < 0);
+    smm_zip_close(&pz);
+    CHECK(smm_mod_uninstall("toes-Socks") == 0 && !smm_mod_is_installed(socks, NULL));
+    CHECK(smm_pack_apply(packf, NULL) == 0);
+    CHECK(smm_mod_is_installed(socks, NULL) && smm_loader_installed(SMM_LOADER_GDWEAVE, game));
+    smm_join3(p, sizeof p, gd, "configs", "Teemaw.Calico.json");
+    CHECK(wf_file_has(p, "false"));
 
     smm_join(p, sizeof p, mods, "TackleBox");
     CHECK(smm_os_remove_tree(p) == 0);

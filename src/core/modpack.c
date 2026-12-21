@@ -2,6 +2,7 @@
 #include <stdlib.h>
 
 #define MANIFEST_ENTRY "smmpack.json"
+#define GD_ENTRY "gdweave_mods.json"
 
 int smm_pack_roots(SmmPackRoot *out, int max)
 {
@@ -127,6 +128,13 @@ int smm_pack_entries(const char *path, SmmStrs *out)
 void smm_current_mod_names(SmmStrs *out)
 {
     char dir[SMM_PATH];
+    if (smm_detect_loader() == SMM_LOADER_GDWEAVE) {
+        SmmInstalledList inst = {0};
+        smm_installed_scan(&inst);
+        for (int i = 0; i < inst.n; i++) smm_strs_add(out, inst.v[i].name);
+        smm_installed_free(&inst);
+        return;
+    }
     if (!smm_mods_install_dir(dir, sizeof dir) || !smm_os_is_dir(dir)) return;
     SmmDirList l = {0};
     if (smm_os_list(dir, &l) != 0) return;
@@ -262,6 +270,8 @@ static int write_pack(const char *name, const char *author, const SmmStrs *files
     }
     int rc = smm_zipw_add_mem(&w, MANIFEST_ENTRY, mf.p, mf.n);
     smm_buf_free(&mf);
+    char gdm[SMM_PATH];
+    if (rc == 0 && smm_detect_loader() == SMM_LOADER_GDWEAVE && smm_gd_manifest_path(gdm, sizeof gdm) && smm_os_is_file(gdm)) rc = smm_zipw_add_file(&w, GD_ENTRY, gdm);
     for (int i = 0; i < files->n && rc == 0; i++) {
         const char *f = files->v[i];
         const SmmPackRoot *root = NULL;
@@ -363,6 +373,12 @@ int smm_pack_apply(const char *pack_path, SmmProgress *p)
         }
         done++;
         smm_progress(p, 40 + (total ? done * 60 / total : 60), "Extracting %s...", smm_basename(name));
+    }
+    char gdm[SMM_PATH];
+    if (rc == 0 && loader == SMM_LOADER_GDWEAVE && smm_gd_manifest_path(gdm, sizeof gdm)) {
+        int gi = smm_zip_find(&z, GD_ENTRY);
+        smm_os_remove(gdm);
+        if (gi >= 0) rc = smm_zip_extract_file(&z, gi, gdm);
     }
     smm_zip_close(&z);
     if (rc != 0) return smm_op_fail(p, "Couldn't unpack the modpack.");

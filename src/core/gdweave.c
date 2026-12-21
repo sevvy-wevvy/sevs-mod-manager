@@ -73,7 +73,7 @@ static int pkgs_owner(const GdPkgs *l, const char *folder)
     return -1;
 }
 
-static int manifest_path(char *out, size_t n)
+int smm_gd_manifest_path(char *out, size_t n)
 {
     char sb[SMM_PATH], d[SMM_PATH];
     if (!smm_sb_dir(sb, sizeof sb)) return 0;
@@ -92,7 +92,7 @@ static void read_strs(SmmStrs *s, const SmmJson *a)
 static void pkgs_load(GdPkgs *l)
 {
     char p[SMM_PATH];
-    if (!manifest_path(p, sizeof p)) return;
+    if (!smm_gd_manifest_path(p, sizeof p)) return;
     SmmBuf b = {0};
     if (smm_file_read(p, &b) != 0) return;
     SmmJson *j = smm_json_parse(b.p, b.n);
@@ -129,7 +129,7 @@ static void write_strs(SmmBuf *b, const char *key, const SmmStrs *s)
 static int pkgs_save(const GdPkgs *l)
 {
     char p[SMM_PATH], d[SMM_PATH];
-    if (!manifest_path(p, sizeof p)) return -1;
+    if (!smm_gd_manifest_path(p, sizeof p)) return -1;
     smm_dirname(p, d, sizeof d);
     smm_os_mkdir_p(d);
     SmmBuf b = {0};
