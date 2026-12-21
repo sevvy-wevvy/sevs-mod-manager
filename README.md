@@ -121,6 +121,16 @@ The game only has a Windows build so it runs through Proton, and needs the launc
 From a terminal: <code>smm --launch-option</code> prints it for the game you picked last, <code>smm --set-launch-option</code> writes it into Steam (close Steam first).<br>
 If the game opens without mods under Proton, the GDWeave readme has a fix with a <code>bcryptprimitives.dll</code>, and GDWeave needs .NET 8 on Windows.<br><br>
 
+<b>Windows</b><br>
+Pick WEBFISHING, install a mod and GDWeave comes with it. Then start the game from Steam or press Play.<br><br>
+
+<b>Mac</b><br>
+WEBFISHING has no Mac build, so you need something like CrossOver or Whisky running the Windows Steam. Point the app at <code>webfishing.exe</code> inside that bottle with Custom game and it gets detected as GDWeave. Add <code>winmm</code> as a native,builtin DLL override in the bottle. This hasnt been tested.<br><br>
+
+<b>Modpacks (.smmpack)</b><br>
+To use a pack someone sent you, double click the <code>.smmpack</code>, drop it on the window, or go to Modpacks, press Import and pick it, then Apply. That puts GDWeave in and swaps your <code>GDWeave/mods</code> and <code>GDWeave/configs</code> for the ones in the pack.<br>
+On Linux you also still need the launch option above. The format is in <a href="docs/smmpack.md">docs/smmpack.md</a>.<br><br>
+
 <b>Safety</b><br>
 Thunderstore doesnt give out hashes, so every download has to be exactly the size Thunderstore lists, is capped at 256 MB, and every file in the zip gets its CRC checked.<br>
 The whole zip is refused if any path in it is absolute, has a drive letter or goes up with <code>..</code>, and it never writes outside the game folder. Nothing from a mod ever gets run by the manager.
