@@ -229,13 +229,21 @@ static void sec_game(void)
         else snprintf(pl, sizeof(pl), "Proton: unknown, launch the game once through Steam");
         if (ps == SMM_PROTON_CONFIGURED && !proton_busy()) ic_check(rect(X + 14 + tx_w(pl, 13, 0) + 8, Y + 4, 11, 11), pc);
         label(pl, pc);
+        if (ps == SMM_PROTON_NEEDS_CONFIG && !proton_busy()) {
+            char hint[160], hl[200];
+            smm_launch_option_hint(proton_loader_kind(), hint, sizeof(hint));
+            snprintf(hl, sizeof(hl), "Launch option: %s", hint);
+            label(hl, P.sub);
+        }
     }
     Y += 6;
-    tx(X + 14, Y, "Force mod loader (for unusual games):", 13, P.sub, 0);
-    Y += 24;
-    static const char *const LO[3] = {"Auto-detect (default)", "BepInEx", "MelonLoader"};
-    if (w_dropdown("loaderdd", rect(X + 14, Y, 190, 34), LO, 3, &loader_sel, goome_radius(8))) set_override(loader_sel);
-    Y += 42;
+    if (!smm_is_gdweave_game()) {
+        tx(X + 14, Y, "Force mod loader (for unusual games):", 13, P.sub, 0);
+        Y += 24;
+        static const char *const LO[3] = {"Auto-detect (default)", "BepInEx", "MelonLoader"};
+        if (w_dropdown("loaderdd", rect(X + 14, Y, 190, 34), LO, 3, &loader_sel, goome_radius(8))) set_override(loader_sel);
+        Y += 42;
+    }
     double bx = X + 14;
     if (button(&bx, "Change Game", 1, 0)) change_game();
     char t[80];

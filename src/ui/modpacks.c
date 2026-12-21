@@ -148,13 +148,16 @@ static void flow_step(void)
             flow.kind = FL_NONE;
             return;
         }
+        const char *ld = smm_loader_name(smm_detect_loader());
         if (flow.kind == FL_BLANK) {
-            dlg_message(TAG_PACK_BLANK, "Create Blank Pack", "This deletes your current BepInEx folder (all installed mods) and leaves a blank one. Continue?", DB_YESNO, DI_WARN);
+            char t[300];
+            snprintf(t, sizeof(t), "This deletes your current %s folder (all installed mods) and leaves a blank one. Continue?", ld);
+            dlg_message(TAG_PACK_BLANK, "Create Blank Pack", t, DB_YESNO, DI_WARN);
             flow.stage = 1;
         } else if (flow.kind == FL_APPLY) {
             char t[400];
-            snprintf(t, sizeof(t), "Apply \"%s\"? This replaces your current BepInEx folder.", sel >= 0 && sel < packs.n ? packs.v[sel].manifest.name : "pack");
-            if (sel >= 0 && sel < packs.n) display_name(&packs.v[sel], name, sizeof(name)), snprintf(t, sizeof(t), "Apply \"%s\"? This replaces your current BepInEx folder.", name);
+            snprintf(t, sizeof(t), "Apply \"%s\"? This replaces your current %s folder.", sel >= 0 && sel < packs.n ? packs.v[sel].manifest.name : "pack", ld);
+            if (sel >= 0 && sel < packs.n) display_name(&packs.v[sel], name, sizeof(name)), snprintf(t, sizeof(t), "Apply \"%s\"? This replaces your current %s folder.", name, ld);
             dlg_message(TAG_PACK_APPLY, "Confirm", t, DB_YESNO, DI_QUESTION);
             flow.stage = 1;
         } else {
@@ -165,7 +168,7 @@ static void flow_step(void)
                 return;
             }
             char t[500];
-            snprintf(t, sizeof(t), "Install modpack \"%s\" by %s (%d mods)? This replaces your current BepInEx setup.", m.name, m.author, m.mods.n);
+            snprintf(t, sizeof(t), "Install modpack \"%s\" by %s (%d mods)? This replaces your current %s setup.", m.name, m.author, m.mods.n, ld);
             smm_manifest_free(&m);
             dlg_message(TAG_PACK_IMPORT, "Install Modpack", t, DB_YESNO, DI_QUESTION);
             flow.stage = 1;
@@ -182,10 +185,10 @@ static void flow_step(void)
         if (flow.kind != FL_BLANK && smm_setup_matches_saved_pack()) flow.stage = 4;
         else if (flow.kind == FL_BLANK && smm_setup_matches_saved_pack()) flow.stage = 4;
         else {
-            dlg_message(TAG_PACK_SAVE_FIRST, "Save Current Setup First?",
-                        flow.kind == FL_BLANK ? "Creating a blank pack replaces everything in your current BepInEx folder. Save your current setup as a modpack first so you don't lose it?"
-                                              : "Applying a modpack replaces everything in your current BepInEx folder. Save your current setup as a modpack first so you don't lose it?",
-                        DB_YESNOCANCEL, DI_WARN);
+            char t[400];
+            snprintf(t, sizeof(t), "%s replaces everything in your current %s folder. Save your current setup as a modpack first so you don't lose it?",
+                     flow.kind == FL_BLANK ? "Creating a blank pack" : "Applying a modpack", smm_loader_name(smm_detect_loader()));
+            dlg_message(TAG_PACK_SAVE_FIRST, "Save Current Setup First?", t, DB_YESNOCANCEL, DI_WARN);
             flow.stage = 2;
         }
         break;

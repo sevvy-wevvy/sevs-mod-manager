@@ -204,7 +204,7 @@ void panel_installed(R r)
     if (tb_button_right(&rx, y, "Uninstall All", 1, 0)) act = 3;
     if (tb_button_right(&rx, y, "Disable All Mods", 1, 0)) act = 2;
     if (tb_button_right(&rx, y, "Enable All Mods", 1, 0)) act = 1;
-    if (tb_button_right(&rx, y, smm_detect_loader() == SMM_LOADER_MELON ? "Open Mods" : "Open Plugins", 1, 2)) act = 0;
+    if (tb_button_right(&rx, y, smm_detect_loader() != SMM_LOADER_BEPINEX ? "Open Mods" : "Open Plugins", 1, 2)) act = 0;
     if (act == 0) {
         char d[SMM_PATH];
         if (smm_mods_install_dir(d, sizeof(d)) >= 0) smm_open_path(d);
