@@ -32,6 +32,8 @@ void app_drop(const char *path)
         if (smm_mod_install_local(path) >= 0) {
             app_status("Installed dropped %s.", "dll file");
             app_refresh_installed();
+        } else {
+            app_status("%s", smm_error());
         }
     } else if (n > 8 && strcasecmp(path + n - 8, ".smmpack") == 0) {
         modpacks_import_path(path);
@@ -58,6 +60,38 @@ void app_startup(const char *pack_path, int skip_picker)
         app_goto_tab(TAB_MODPACKS);
         modpacks_import_path(pack_path);
     }
+}
+
+static int launch_option_cli(const char *arg)
+{
+    int print = strcmp(arg, "--launch-option") == 0;
+    if (!print && strcmp(arg, "--set-launch-option") != 0) return -1;
+    smm_state_init();
+    smm_state_load();
+    if (!smm_settings.game_path[0]) {
+        fprintf(stderr, "no game picked yet, open the app and pick one first\n");
+        return 1;
+    }
+    int kind = smm_detect_loader();
+    char hint[160];
+    smm_launch_option_hint(kind, hint, sizeof hint);
+    if (print) {
+        printf("%s\n", hint);
+        return 0;
+    }
+    int appid = smm_proton_game_appid();
+    if (appid <= 0) {
+        fprintf(stderr, "%s isn't a Steam game running through Proton, put this in its launch options yourself:\n%s\n", smm_settings.game_name, hint);
+        return 1;
+    }
+    int accounts = 0, updated = 0;
+    char err[256];
+    int rc = smm_proton_configure(appid, smm_loader_proxy_dll(kind), &accounts, &updated, err, sizeof err);
+    if (rc == SMM_PROTON_OK) printf("set %s for %s (%d Steam account%s)\n", hint, smm_settings.game_name, updated, updated == 1 ? "" : "s");
+    else if (rc == SMM_PROTON_ALREADY) printf("%s already has the launch option, nothing changed\n", smm_settings.game_name);
+    else if (rc == SMM_PROTON_STEAM_RUNNING) fprintf(stderr, "close Steam first, it overwrites the setting when it quits\n");
+    else fprintf(stderr, "%s\n", err[0] ? err : "couldn't change Steam's launch options");
+    return rc == SMM_PROTON_OK || rc == SMM_PROTON_ALREADY ? 0 : 1;
 }
 
 static void poll_update(void)
@@ -139,6 +173,8 @@ int main(int argc, char **argv)
     smm_os_prepare_args(&argc, &argv);
     for (int i = 1; i < argc; i++) {
         int rc = integrate_cli(argv[i]);
+        if (rc >= 0) return rc;
+        rc = launch_option_cli(argv[i]);
         if (rc >= 0) return rc;
     }
     for (int i = 1; i < argc; i++) {
