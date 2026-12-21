@@ -22,7 +22,13 @@ static void save_snapshot(int number)
     smm_os_mkdir_p(dir);
     char game[SMM_PATH];
     if (!smm_game_dir(game, sizeof game)) return;
-    if (smm_detect_loader() == SMM_LOADER_MELON) {
+    int loader = smm_detect_loader();
+    if (loader == SMM_LOADER_GDWEAVE) {
+        char gd[SMM_PATH], cfg[SMM_PATH];
+        if (!smm_gdweave_dir(gd, sizeof gd)) return;
+        smm_join(cfg, sizeof cfg, gd, "configs");
+        if (smm_os_is_dir(cfg)) smm_os_copy_tree(cfg, dir);
+    } else if (loader == SMM_LOADER_MELON) {
         char ud[SMM_PATH], src[SMM_PATH], dst[SMM_PATH];
         smm_join(ud, sizeof ud, game, "UserData");
         smm_join(src, sizeof src, ud, "MelonPreferences.cfg");
@@ -43,7 +49,14 @@ static void restore_snapshot(int number)
     if (!smm_os_is_dir(dir)) return;
     char game[SMM_PATH];
     if (!smm_game_dir(game, sizeof game)) return;
-    if (smm_detect_loader() == SMM_LOADER_MELON) {
+    int loader = smm_detect_loader();
+    if (loader == SMM_LOADER_GDWEAVE) {
+        char gd[SMM_PATH], cfg[SMM_PATH];
+        if (!smm_gdweave_dir(gd, sizeof gd)) return;
+        smm_join(cfg, sizeof cfg, gd, "configs");
+        smm_os_mkdir_p(cfg);
+        smm_os_copy_tree(dir, cfg);
+    } else if (loader == SMM_LOADER_MELON) {
         char src[SMM_PATH], ud[SMM_PATH], dst[SMM_PATH];
         smm_join(src, sizeof src, dir, "MelonPreferences.cfg");
         if (!smm_os_is_file(src)) return;

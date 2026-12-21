@@ -335,7 +335,9 @@ static int cmp_refs(const void *a, const void *b)
 
 int smm_config_list(SmmConfigRefs *out)
 {
-    if (smm_detect_loader() == SMM_LOADER_MELON) {
+    int loader = smm_detect_loader();
+    if (loader == SMM_LOADER_GDWEAVE) return 0;
+    if (loader == SMM_LOADER_MELON) {
         char p[SMM_PATH];
         if (!melon_cfg_path(p, sizeof p) || !smm_os_is_file(p)) return 0;
         SmmConfigFile f;

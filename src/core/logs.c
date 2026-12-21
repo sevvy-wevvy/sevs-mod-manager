@@ -7,7 +7,11 @@ int smm_log_path(char *out, size_t n)
 {
     char g[SMM_PATH], d[SMM_PATH];
     if (!smm_game_dir(g, sizeof g)) return 0;
-    if (smm_detect_loader() == SMM_LOADER_MELON) {
+    int loader = smm_detect_loader();
+    if (loader == SMM_LOADER_GDWEAVE) {
+        smm_join(d, sizeof d, g, "GDWeave");
+        smm_join(out, n, d, "GDWeave.log");
+    } else if (loader == SMM_LOADER_MELON) {
         smm_join(d, sizeof d, g, "MelonLoader");
         smm_join(out, n, d, "Latest.log");
     } else {

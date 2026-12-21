@@ -8,7 +8,13 @@ int smm_pack_roots(SmmPackRoot *out, int max)
     char game[SMM_PATH];
     int n = 0;
     if (!smm_game_dir(game, sizeof game)) return 0;
-    if (smm_detect_loader() == SMM_LOADER_MELON) {
+    int loader = smm_detect_loader();
+    if (loader == SMM_LOADER_GDWEAVE && max > 0) {
+        smm_copy(out[0].name, sizeof out[0].name, "GDWeave");
+        smm_copy(out[0].prefix, sizeof out[0].prefix, "GDWeave/");
+        smm_join(out[0].abs_path, sizeof out[0].abs_path, game, "GDWeave");
+        n = 1;
+    } else if (loader == SMM_LOADER_MELON) {
         const char *names[] = {"Mods", "UserData", "Plugins", "MelonLoader"};
         for (int i = 0; i < 4 && n < max; i++) {
             smm_copy(out[n].name, sizeof out[n].name, names[i]);
@@ -27,7 +33,11 @@ int smm_pack_roots(SmmPackRoot *out, int max)
 
 void smm_pack_default_roots(SmmStrs *out)
 {
-    if (smm_detect_loader() == SMM_LOADER_MELON) {
+    int loader = smm_detect_loader();
+    if (loader == SMM_LOADER_GDWEAVE) {
+        smm_strs_add(out, "mods");
+        smm_strs_add(out, "configs");
+    } else if (loader == SMM_LOADER_MELON) {
         smm_strs_add(out, "Mods");
         smm_strs_add(out, "UserData");
     } else {
@@ -159,8 +169,23 @@ int smm_setup_matches_saved_pack(void)
     return match;
 }
 
+static int gd_core(const char *rel)
+{
+    return smm_detect_loader() == SMM_LOADER_GDWEAVE && (smm_starts_with_nocase(rel, "core/") || smm_starts_with_nocase(rel, "core\\") || smm_strcasecmp(rel, "GDWeave.log") == 0);
+}
+
 static void remove_roots(void)
 {
+    char gd[SMM_PATH], sub[SMM_PATH];
+    if (smm_detect_loader() == SMM_LOADER_GDWEAVE) {
+        if (!smm_gdweave_dir(gd, sizeof gd)) return;
+        const char *subs[] = {"mods", "configs"};
+        for (int i = 0; i < 2; i++) {
+            smm_join(sub, sizeof sub, gd, subs[i]);
+            smm_os_remove_tree(sub);
+        }
+        return;
+    }
     SmmPackRoot roots[8];
     int n = smm_pack_roots(roots, 8);
     for (int i = 0; i < n; i++) smm_os_remove_tree(roots[i].abs_path);
@@ -265,7 +290,14 @@ int smm_pack_files_for_export(SmmStrs *abs_paths)
 {
     SmmPackRoot roots[8];
     int nr = smm_pack_roots(roots, 8);
-    for (int i = 0; i < nr; i++) smm_os_walk_files(roots[i].abs_path, abs_paths);
+    for (int i = 0; i < nr; i++) {
+        SmmStrs files = {0};
+        smm_os_walk_files(roots[i].abs_path, &files);
+        size_t l = strlen(roots[i].abs_path);
+        for (int k = 0; k < files.n; k++)
+            if (!gd_core(files.v[k] + l + (files.v[k][l] ? 1 : 0))) smm_strs_add(abs_paths, files.v[k]);
+        smm_strs_free(&files);
+    }
     smm_sort_strs_nocase(abs_paths);
     return abs_paths->n;
 }
@@ -323,7 +355,7 @@ int smm_pack_apply(const char *pack_path, SmmProgress *p)
             size_t pl = strlen(roots[r].prefix);
             if (!smm_starts_with_nocase(name, roots[r].prefix) || l == pl) continue;
             const char *rel = name + pl;
-            if (!safe_rel(rel)) break;
+            if (!safe_rel(rel) || gd_core(rel)) break;
             char dest[SMM_PATH];
             smm_join(dest, sizeof dest, roots[r].abs_path, rel);
             if (smm_zip_extract_file(&z, i, dest) != 0) rc = -1;
