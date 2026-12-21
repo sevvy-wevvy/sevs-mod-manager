@@ -1,7 +1,7 @@
 <h1 align="center">🐒 Sevs Mod Manager 🐒</h1>
 
 <p align="center">
-<b>I made this because i hate every other one. This mod manager one does Gorilla Tag, ULTRAKILL, REPO, White Knuckle, BONELAB and anything else made in unity, on Linux, Windows and Mac.<br>
+<b>I made this because i hate every other one. This mod manager one does Gorilla Tag, ULTRAKILL, REPO, White Knuckle, BONELAB and anything else made in unity, plus WEBFISHING (godot), on Linux, Windows and Mac.<br>
 Add your own mods to the SB/SMM library at <a href=https://sevvy-wevvy.com/mods/sb/dashboard/>sevvy-wevvy.com/mods/sb/dashboard</a>!<br><br>
 Do you like this project? If so, please let me know! <a href="https://sevvy-wevvy.com/discord">Discord</a>
 </p>
@@ -81,7 +81,7 @@ Browse, download, and upvote mods from the official SB API<br>
 Gorilla Tag also gets <a href="https://monkeforge.org">MonkeForge</a>, and every download is checked against its SHA-256<br>
 Search and filter mods (All / Featured / Verified / Unverified)<br>
 Warns before installing unverified mods<br>
-Auto-installs a mods dependencies and the right mod loader (BepInEx or MelonLoader)<br>
+Auto-installs a mods dependencies and the right mod loader (BepInEx, MelonLoader or GDWeave)<br>
 Install your own DLLs, or drag and drop them onto the window<br><br>
 
 <b>Installed</b><br>
@@ -98,9 +98,32 @@ Live game log, your last 10 sessions, search and filters<br>
 
 <b>Games</b><br>
 Finds your Steam games on every OS, Proton included, and switches between them in one click<br>
-On Linux it sets up BepInEx and MelonLoader for Proton for you (the Steam launch option), or press Configure to Proton in Settings<br>
+On Linux it sets up BepInEx, MelonLoader and GDWeave for Proton for you (the Steam launch option), or press Configure to Proton in Settings<br>
 Shows each games own icon<br>
 Three layouts (Sev's Mod Manager, r2modman and MonkeModManager style) and five themes, all switch live<br>
+</p>
+
+</details>
+
+<details>
+<summary align="center"><b>🎣 WEBFISHING 🎣</b></summary>
+
+<p align="center">
+WEBFISHING is made in godot, not unity, so it uses <a href="https://github.com/NotNite/GDWeave">GDWeave</a> instead of BepInEx. Pick WEBFISHING in the game picker and everything else works the same.<br>
+GDWeave gets installed next to <code>webfishing.exe</code> (a <code>GDWeave</code> folder and <code>winmm.dll</code>). Its pinned to 2.0.14, the last version since GDWeave isnt updated anymore, and the download has to match a SHA-256 before anything gets unpacked.<br>
+Mods come from the <a href="https://thunderstore.io/c/webfishing/">WEBFISHING Thunderstore</a> and go in <code>GDWeave/mods/&lt;mod id&gt;</code>. It reads the mod id out of each mods own manifest.json, so the weird zip layouts work too.<br>
+Disabling a mod renames its manifest.json to manifest.json.disabled, GDWeave skips folders without one.<br>
+What got installed is saved in <code>Several Bees/settings/gdweave_mods.json</code> in the game folder. Configs a mod ships in <code>GDWeave/configs</code> are only copied if you dont have that file yet, so updates never reset your settings.<br>
+If two mods want the same folder (Lure and LureRefreshed both use <code>Sulayre.Lure</code>) it stops and tells you instead of overwriting one with the other.<br><br>
+
+<b>Linux</b><br>
+The game only has a Windows build so it runs through Proton, and needs the launch option <code>WINEDLLOVERRIDES="winmm=n,b" %command%</code>. The app sets it for you like it does for unity games.<br>
+From a terminal: <code>smm --launch-option</code> prints it for the game you picked last, <code>smm --set-launch-option</code> writes it into Steam (close Steam first).<br>
+If the game opens without mods under Proton, the GDWeave readme has a fix with a <code>bcryptprimitives.dll</code>, and GDWeave needs .NET 8 on Windows.<br><br>
+
+<b>Safety</b><br>
+Thunderstore doesnt give out hashes, so every download has to be exactly the size Thunderstore lists, is capped at 256 MB, and every file in the zip gets its CRC checked.<br>
+The whole zip is refused if any path in it is absolute, has a drive letter or goes up with <code>..</code>, and it never writes outside the game folder. Nothing from a mod ever gets run by the manager.
 </p>
 
 </details>
