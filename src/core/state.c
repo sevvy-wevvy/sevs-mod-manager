@@ -250,7 +250,7 @@ int smm_state_save(void)
     smm_buf_append(&b, ",\n", 2);
     write_map(&b, "SteamExePaths", &s->steam_exe_paths, 0);
     smm_buf_append(&b, ",\n", 2);
-    write_map(&b, "LoaderOverrides", &s->loader_overrides, 1);
+    write_map(&b, "LoaderOverrides", &s->loader_overrides, 0);
     smm_buf_append(&b, ",\n", 2);
     write_strs(&b, "DisableStartingIndicator", &s->disable_starting_indicator);
     smm_buf_printf(&b, ",\n  \"HasSeenTutorial\": %s,\n  \"DisableDiscordRpc\": %s,\n  \"DisableAutoProton\": %s,\n  \"RegisteredExe\": ",
