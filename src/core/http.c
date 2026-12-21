@@ -162,26 +162,47 @@ static long long content_length(const char *url)
     return len;
 }
 
-int smm_http_download(const char *url, const char *dest, SmmProgress *p, const char *label, int pct_from, int pct_to)
+static int download(const char *url, const char *dest, SmmProgress *p, const char *label, int pct_from, int pct_to, long long max_bytes)
 {
     int handled = 0;
     int r = smm_demo_download(url, dest, &handled);
-    if (handled) return r;
+    if (handled) {
+        if (r == 0 && max_bytes > 0 && smm_os_size(dest) > max_bytes) {
+            smm_os_remove(dest);
+            smm_set_error("%s is bigger than the %lld MB limit", label, max_bytes / (1024 * 1024));
+            return -1;
+        }
+        return r;
+    }
     if (bad_url(url)) return -1;
-    char part[SMM_PATH], dir[SMM_PATH];
+    char part[SMM_PATH], dir[SMM_PATH], cap[32];
     smm_fmt(part, sizeof part, "%s.part", dest);
     smm_dirname(dest, dir, sizeof dir);
     if (dir[0]) smm_os_mkdir_p(dir);
     smm_os_remove(part);
     long long total = content_length(url);
-    const char *argv[] = {"curl", revoke_flag(), "-sSL", "--fail", "--max-time", "300", "-A", SMM_USER_AGENT, "-o", part, url, NULL};
+    if (max_bytes > 0 && total > max_bytes) {
+        smm_set_error("%s is bigger than the %lld MB limit", label, max_bytes / (1024 * 1024));
+        return -1;
+    }
+    smm_fmt(cap, sizeof cap, "%lld", max_bytes > 0 ? max_bytes : 0);
+    const char *argv[] = {"curl", revoke_flag(), "-sSL", "--fail", "--max-time", "300", "-A", SMM_USER_AGENT, "-o", part, url, NULL, NULL, NULL};
+    if (max_bytes > 0) {
+        argv[10] = "--max-filesize";
+        argv[11] = cap;
+        argv[12] = url;
+    }
     SmmProc *proc = smm_os_spawn(argv);
     if (!proc) return curl_missing();
-    int code = 0, timed_out = 0;
+    int code = 0, timed_out = 0, too_big = 0;
     long long start = smm_os_ms();
     while (smm_os_proc_running(proc, &code)) {
         long long sz = smm_os_size(part);
         if (sz < 0) sz = 0;
+        if (max_bytes > 0 && sz > max_bytes) {
+            too_big = 1;
+            break;
+        }
         int pct = total > 0 ? pct_from + (int)(sz * (pct_to - pct_from) / total) : pct_from;
         if (pct > pct_to) pct = pct_to;
         smm_progress(p, pct, "Downloading %s... %lldKB", label, sz / 1024);
@@ -192,6 +213,12 @@ int smm_http_download(const char *url, const char *dest, SmmProgress *p, const c
         }
     }
     smm_os_proc_free(proc);
+    if (!too_big && max_bytes > 0 && smm_os_size(part) > max_bytes) too_big = 1;
+    if (too_big) {
+        smm_os_remove(part);
+        smm_set_error("%s is bigger than the %lld MB limit", label, max_bytes / (1024 * 1024));
+        return -1;
+    }
     if (code != 0 || timed_out) {
         smm_os_remove(part);
         smm_set_error("Download of %s failed (curl exit %d)", label, code);
@@ -203,4 +230,14 @@ int smm_http_download(const char *url, const char *dest, SmmProgress *p, const c
         return -1;
     }
     return 0;
+}
+
+int smm_http_download(const char *url, const char *dest, SmmProgress *p, const char *label, int pct_from, int pct_to)
+{
+    return download(url, dest, p, label, pct_from, pct_to, 0);
+}
+
+int smm_http_download_max(const char *url, const char *dest, SmmProgress *p, const char *label, int pct_from, int pct_to, long long max_bytes)
+{
+    return download(url, dest, p, label, pct_from, pct_to, max_bytes);
 }

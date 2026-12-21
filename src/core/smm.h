@@ -32,7 +32,7 @@ typedef struct {
 typedef struct SmmProgress SmmProgress;
 
 enum { SMM_SRC_API = 0, SMM_SRC_THUNDERSTORE = 1, SMM_SRC_MONKEFORGE = 2 };
-enum { SMM_LOADER_BEPINEX = 0, SMM_LOADER_MELON = 1 };
+enum { SMM_LOADER_BEPINEX = 0, SMM_LOADER_MELON = 1, SMM_LOADER_GDWEAVE = 2 };
 enum { SMM_THEME_BLACK = 0, SMM_THEME_WHITE = 1, SMM_THEME_CUSTOM = 2, SMM_THEME_SYNCED_SB = 3, SMM_THEME_R2MODMAN = 4 };
 enum { SMM_LAYOUT_SMM = 0, SMM_LAYOUT_R2MODMAN = 1, SMM_LAYOUT_MONKE = 2 };
 enum { SMM_PROTON_NOT_LINUX = 0, SMM_PROTON_NOT_STEAM_GAME = 1, SMM_PROTON_UNKNOWN = 2, SMM_PROTON_CONFIGURED = 3, SMM_PROTON_NEEDS_CONFIG = 4 };
@@ -53,6 +53,7 @@ typedef struct {
     int verified;
     int featured;
     int source;
+    long long file_size;
     SmmStrs deps;
 } SmmMod;
 
@@ -296,6 +297,8 @@ int smm_sb_dir(char *out, size_t n);
 int smm_bepinex_dir(char *out, size_t n);
 int smm_plugins_dir(char *out, size_t n);
 int smm_melon_mods_dir(char *out, size_t n);
+int smm_gdweave_dir(char *out, size_t n);
+int smm_gdweave_mods_dir(char *out, size_t n);
 int smm_mods_install_dir(char *out, size_t n);
 int smm_packs_dir(char *out, size_t n);
 int smm_has_sb_folder(void);
@@ -303,6 +306,8 @@ int smm_bepinex_present(void);
 void smm_ensure_sb_folder(void);
 int smm_detect_loader(void);
 const char *smm_loader_name(int kind);
+int smm_loader_from_name(const char *name);
+int smm_is_gdweave_game(void);
 int smm_loader_installed(int kind, const char *game_dir);
 int smm_loader_install(int kind, const char *game_dir, SmmProgress *p);
 int smm_loader_uninstall(int kind, const char *game_dir);
@@ -387,6 +392,7 @@ int smm_log_line_level(const char *line);
 int smm_http_get(const char *url, SmmBuf *out);
 int smm_http_post_form(const char *url, const SmmMap *fields, SmmBuf *out);
 int smm_http_download(const char *url, const char *dest, SmmProgress *p, const char *label, int pct_from, int pct_to);
+int smm_http_download_max(const char *url, const char *dest, SmmProgress *p, const char *label, int pct_from, int pct_to, long long max_bytes);
 int smm_http_url_exists(const char *url);
 const char *smm_http_backend(void);
 
