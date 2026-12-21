@@ -745,7 +745,7 @@ static void test_steam(void)
     smm_copy(smm_settings.game_name, sizeof smm_settings.game_name, "ULTRAKILL");
     CHECK(smm_autodetect_game(p, sizeof p));
     smm_copy(smm_settings.game_name, sizeof smm_settings.game_name, "Gorilla Tag");
-    CHECK(smm_preset_count() == 6 && smm_preset_find("REPO")->steam_app_id == 3241660);
+    CHECK(smm_preset_count() == 7 && smm_preset_find("REPO")->steam_app_id == 3241660);
     CHECK(smm_current_preset()->steam_app_id == 1533390);
 }
 

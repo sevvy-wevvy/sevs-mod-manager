@@ -27,6 +27,10 @@ static const SmmPreset presets[] = {
      {"C:\\Program Files (x86)\\Steam\\steamapps\\common\\BONELAB\\BONELAB_Steam_Windows64.exe",
       "C:\\Program Files\\Steam\\steamapps\\common\\BONELAB\\BONELAB_Steam_Windows64.exe"},
      2, "bonelab", 1592190},
+    {"WEBFISHING", "webfishing",
+     {"C:\\Program Files (x86)\\Steam\\steamapps\\common\\WEBFISHING\\webfishing.exe",
+      "C:\\Program Files\\Steam\\steamapps\\common\\WEBFISHING\\webfishing.exe"},
+     2, "webfishing", 3146520},
     {"Custom", "custom", {NULL}, 0, NULL, 0},
 };
 
@@ -301,9 +305,27 @@ int smm_melon_mods_dir(char *out, size_t n)
     return 1;
 }
 
+int smm_gdweave_dir(char *out, size_t n)
+{
+    char d[SMM_PATH];
+    if (!smm_game_dir(d, sizeof d)) return 0;
+    smm_join(out, n, d, "GDWeave");
+    return 1;
+}
+
+int smm_gdweave_mods_dir(char *out, size_t n)
+{
+    char d[SMM_PATH];
+    if (!smm_gdweave_dir(d, sizeof d)) return 0;
+    smm_join(out, n, d, "mods");
+    return 1;
+}
+
 int smm_mods_install_dir(char *out, size_t n)
 {
-    return smm_detect_loader() == SMM_LOADER_MELON ? smm_melon_mods_dir(out, n) : smm_plugins_dir(out, n);
+    int kind = smm_detect_loader();
+    if (kind == SMM_LOADER_GDWEAVE) return smm_gdweave_mods_dir(out, n);
+    return kind == SMM_LOADER_MELON ? smm_melon_mods_dir(out, n) : smm_plugins_dir(out, n);
 }
 
 int smm_packs_dir(char *out, size_t n)

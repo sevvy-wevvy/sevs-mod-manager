@@ -250,6 +250,7 @@ int smm_ts_list_packages(const char *community, SmmMods *out)
         smm_copy(m.download_url, sizeof m.download_url, smm_json_str(latest, "download_url", ""));
         smm_copy(m.icon_url, sizeof m.icon_url, smm_json_str(latest, "icon", ""));
         smm_copy(m.version, sizeof m.version, smm_json_str(latest, "version_number", ""));
+        m.file_size = (long long)smm_json_num(latest, "file_size", 0);
         const SmmJson *deps = smm_json_get(latest, "dependencies");
         if (deps && deps->type == SMM_J_ARR)
             for (int k = 0; k < deps->n; k++)

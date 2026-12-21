@@ -18,11 +18,13 @@ int smm_is_linux_proton(void)
 
 const char *smm_loader_dll_override(int kind)
 {
+    if (kind == SMM_LOADER_GDWEAVE) return "winmm=n,b";
     return kind == SMM_LOADER_MELON ? "version=n,b" : "winhttp=n,b";
 }
 
 const char *smm_loader_proxy_dll(int kind)
 {
+    if (kind == SMM_LOADER_GDWEAVE) return "winmm";
     return kind == SMM_LOADER_MELON ? "version" : "winhttp";
 }
 

@@ -186,6 +186,20 @@ int smm_mod_install_zip_file(const char *zip, const char *folder_name, SmmProgre
 int smm_loader_install_after(int kind, const char *game_dir, SmmProgress *p, void (*wipe)(void));
 int smm_sha256_file(const char *path, char *hex_out);
 
+int smm_gd_safe_id(const char *id);
+int smm_gd_safe_entry(const char *name);
+int smm_gd_check_zip(const SmmZip *z, long long max_total);
+int smm_gd_verify_file(const char *path, const char *sha256, long long size);
+int smm_gd_install_zip(const char *zip, const char *full_name, const char *version, const char *sha256, long long size, SmmProgress *p);
+int smm_gd_install(const SmmMod *m, SmmProgress *p);
+int smm_gd_loader_from_zip(const char *zip, const char *game_dir, const char *sha256, long long size, SmmProgress *p, void (*wipe)(void));
+int smm_gd_is_loader_package(const char *full_name);
+int smm_gd_scan(SmmInstalledList *out);
+int smm_gd_set_enabled(const char *name, int enabled);
+int smm_gd_uninstall(const char *name);
+int smm_gd_is_installed(const char *full_name);
+int smm_gd_is_disabled(const char *full_name);
+
 enum { SMM_PATCH_NO_APP = -1, SMM_PATCH_BAD = -2, SMM_PATCH_SAME = 0, SMM_PATCH_CHANGED = 1 };
 
 int smm_proton_patch_launch_options(const char *old, const char *proxy, char *out, size_t n);
