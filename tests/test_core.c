@@ -142,6 +142,7 @@ static void test_state(void)
     smm_state_load();
     CHECK(smm_settings.game_name[0] != 0);
     smm_map_set(&smm_settings.loader_overrides, "X", "1");
+    smm_map_set(&smm_settings.loader_overrides, "Y", "MelonLoader");
     smm_strs_add(&smm_settings.hidden_presets, "REPO");
     smm_copy(smm_settings.custom_accent, sizeof smm_settings.custom_accent, "#AABBCC");
     smm_settings.theme = SMM_THEME_CUSTOM;
@@ -151,10 +152,13 @@ static void test_state(void)
     CHECK(smm_settings.theme == SMM_THEME_CUSTOM);
     CHECK(smm_strs_find(&smm_settings.hidden_presets, "REPO", 0) >= 0);
     CHECK_STR(smm_map_get(&smm_settings.loader_overrides, "X"), "1");
+    CHECK_STR(smm_map_get(&smm_settings.loader_overrides, "Y"), "MelonLoader");
+    CHECK(smm_loader_from_name("MelonLoader") == SMM_LOADER_MELON && smm_loader_from_name("1") == SMM_LOADER_MELON && smm_loader_from_name("nope") < 0);
     CHECK_STR(smm_map_get(&smm_settings.thunderstore_communities, "Gorilla Tag"), "gorilla-tag");
     smm_settings.theme = SMM_THEME_BLACK;
     smm_strs_remove(&smm_settings.hidden_presets, "REPO");
     smm_map_del(&smm_settings.loader_overrides, "X");
+    smm_map_del(&smm_settings.loader_overrides, "Y");
     smm_state_save();
     char p[SMM_PATH];
     smm_state_path(p, sizeof p);
@@ -731,7 +735,7 @@ static void test_logs(const char *work)
 static void test_steam(void)
 {
     SmmSteamGames g = {0};
-    CHECK(smm_steam_list_installed(&g) == 12);
+    CHECK(smm_steam_list_installed(&g) == 13);
     CHECK_STR(g.v[0].name, "BONELAB");
     smm_steam_games_free(&g);
     char p[SMM_PATH];
@@ -1354,6 +1358,277 @@ static void test_proton_vdf(void)
     smm_buf_free(&out);
 }
 
+static const SmmMod *wf_mod(const SmmMods *all, const char *full)
+{
+    for (int i = 0; i < all->n; i++)
+        if (!strcmp(all->v[i].dll_name, full)) return &all->v[i];
+    return NULL;
+}
+
+static int wf_has(const SmmInstalledList *l, const char *name, int enabled)
+{
+    for (int i = 0; i < l->n; i++)
+        if (!strcmp(l->v[i].name, name)) return enabled < 0 || l->v[i].enabled == enabled;
+    return 0;
+}
+
+static int wf_file_has(const char *path, const char *needle)
+{
+    SmmBuf b = {0};
+    int ok = smm_file_read(path, &b) == 0 && b.p && strstr(b.p, needle);
+    smm_buf_free(&b);
+    return ok;
+}
+
+static void test_webfishing(const char *work)
+{
+    char old_name[128], old_path[SMM_PATH], exe[SMM_PATH], game[SMM_PATH], mods[SMM_PATH], gd[SMM_PATH], p[SMM_PATH], q[SMM_PATH];
+    smm_copy(old_name, sizeof old_name, smm_settings.game_name);
+    smm_copy(old_path, sizeof old_path, smm_settings.game_path);
+    CHECK(smm_steam_find_game_path(3146520, "webfishing.exe", exe, sizeof exe));
+    smm_copy(smm_settings.game_name, sizeof smm_settings.game_name, "WEBFISHING");
+    CHECK(smm_autodetect_game(p, sizeof p) && !strcmp(p, exe));
+    CHECK(!strcmp(smm_current_preset()->default_community, "webfishing") && smm_game_steam_appid() == 3146520);
+    smm_copy(smm_settings.game_path, sizeof smm_settings.game_path, exe);
+    CHECK(smm_is_gdweave_game() && smm_detect_loader() == SMM_LOADER_GDWEAVE);
+    CHECK_STR(smm_loader_name(SMM_LOADER_GDWEAVE), "GDWeave");
+    CHECK_STR(smm_loader_proxy_dll(SMM_LOADER_GDWEAVE), "winmm");
+    smm_launch_option_hint(SMM_LOADER_GDWEAVE, p, sizeof p);
+    CHECK_STR(p, "WINEDLLOVERRIDES=\"winmm=n,b\" %command%");
+    CHECK(smm_proton_patch_launch_options("", "winmm", p, sizeof p) == 1);
+    CHECK_STR(p, "WINEDLLOVERRIDES=\"winmm=n,b\" %command%");
+    CHECK(smm_proton_patch_launch_options("WINEDLLOVERRIDES=\"winhttp=n,b\" %command% -dx11", "winmm", p, sizeof p) == 1);
+    CHECK_STR(p, "WINEDLLOVERRIDES=\"winhttp=n,b;winmm=n,b\" %command% -dx11");
+    smm_game_dir(game, sizeof game);
+    smm_gdweave_dir(gd, sizeof gd);
+    smm_mods_install_dir(mods, sizeof mods);
+    CHECK(smm_ends_with(mods, "GDWeave/mods"));
+    smm_log_path(p, sizeof p);
+    CHECK(smm_ends_with(p, "GDWeave/GDWeave.log"));
+    SmmConfigRefs refs = {0};
+    CHECK(smm_config_list(&refs) == 0);
+    smm_config_refs_free(&refs);
+
+    CHECK(smm_gd_safe_entry("GDWeave/mods/x/manifest.json") && smm_gd_safe_entry("a..b/c"));
+    CHECK(!smm_gd_safe_entry("/etc/passwd") && !smm_gd_safe_entry("\\x") && !smm_gd_safe_entry("a/../b") && !smm_gd_safe_entry(".."));
+    CHECK(!smm_gd_safe_entry("C:/x") && !smm_gd_safe_entry("") && !smm_gd_safe_entry("a\\..\\b"));
+    CHECK(smm_gd_safe_id("Sulayre.Lure") && smm_gd_safe_id("Toes.Socks"));
+    CHECK(!smm_gd_safe_id("") && !smm_gd_safe_id("../x") && !smm_gd_safe_id("a/b") && !smm_gd_safe_id(".hidden") && !smm_gd_safe_id("a:b"));
+
+    char fx[SMM_PATH], loader_zip[SMM_PATH], sha[72];
+    smm_join(fx, sizeof fx, g_fix_dir, "webfishing");
+    smm_join(loader_zip, sizeof loader_zip, fx, "GDWeave.zip");
+    CHECK(smm_sha256_file(loader_zip, sha) == 0);
+    long long lsize = smm_os_size(loader_zip);
+    CHECK(!smm_loader_installed(SMM_LOADER_GDWEAVE, game));
+    CHECK(smm_gd_loader_from_zip(loader_zip, game, "00000000000000000000000000000000000000000000000000000000deadbeef", lsize, NULL, NULL) != 0);
+    CHECK(smm_gd_loader_from_zip(loader_zip, game, sha, lsize + 1, NULL, NULL) != 0);
+    smm_join(p, sizeof p, game, "winmm.dll");
+    CHECK(!smm_os_exists(p) && !smm_loader_installed(SMM_LOADER_GDWEAVE, game));
+    CHECK(smm_gd_loader_from_zip(loader_zip, game, sha, lsize, NULL, NULL) == 0);
+    CHECK(smm_loader_installed(SMM_LOADER_GDWEAVE, game) && smm_os_is_dir(mods));
+    smm_join(p, sizeof p, gd, "configs");
+    CHECK(smm_os_is_dir(p));
+    smm_join(p, sizeof p, game, "README.md");
+    CHECK(!smm_os_exists(p));
+    smm_join(p, sizeof p, mods, "README.txt");
+    CHECK(!smm_os_exists(p));
+    smm_join3(p, sizeof p, mods, "Keep", "manifest.json");
+    smm_dirname(p, q, sizeof q);
+    smm_os_mkdir_p(q);
+    CHECK(smm_file_write(p, "{\"Id\":\"Keep\"}", 13) == 0);
+    smm_join3(q, sizeof q, gd, "configs", "Keep.json");
+    CHECK(smm_file_write(q, "{\"mine\":1}", 10) == 0);
+    CHECK(smm_loader_install(SMM_LOADER_GDWEAVE, game, NULL) == 0);
+    CHECK(smm_os_is_file(p) && wf_file_has(q, "mine"));
+    CHECK(smm_loader_mods_enabled(SMM_LOADER_GDWEAVE, game));
+
+    SmmInstalledList inst = {0};
+    smm_installed_scan(&inst);
+    CHECK(inst.n == 1 && wf_has(&inst, "Keep", 1));
+    smm_installed_free(&inst);
+    CHECK(smm_mod_uninstall("Keep") == 0 && !smm_os_exists(p));
+
+    SmmMods all = {0};
+    CHECK(smm_ts_list_packages("webfishing", &all) == 15);
+    const SmmMod *tackle = wf_mod(&all, "PuppyGirl-TackleBox"), *lure = wf_mod(&all, "Sulayre-Lure"), *refreshed = wf_mod(&all, "TeamLure-LureRefreshed");
+    const SmmMod *cute = wf_mod(&all, "eng-cutecosmetics"), *socks = wf_mod(&all, "toes-Socks"), *calico = wf_mod(&all, "Teemaw-Calico");
+    const SmmMod *cozy = wf_mod(&all, "Moose1002-Cozy_Cassettes"), *pack = wf_mod(&all, "SomeOne-ChillPack"), *weave = wf_mod(&all, "NotNet-GDWeave");
+    CHECK(tackle && lure && refreshed && cute && socks && calico && cozy && pack && weave);
+    if (!(tackle && lure && refreshed && cute && socks && calico && cozy && pack && weave)) return;
+    smm_join(p, sizeof p, fx, "PuppyGirl-TackleBox-0.5.2.zip");
+    CHECK(tackle->file_size > 0 && tackle->file_size == smm_os_size(p));
+
+    CHECK(!smm_mod_is_installed(tackle, NULL));
+    CHECK(smm_mod_install(tackle, NULL) == 0);
+    CHECK(smm_mod_is_installed(tackle, NULL) && !smm_mod_is_disabled(tackle));
+    smm_join3(p, sizeof p, mods, "TackleBox", "TackleBox.pck");
+    CHECK(smm_os_is_file(p));
+    smm_join3(p, sizeof p, mods, "TackleBox", "README.md");
+    CHECK(!smm_os_exists(p));
+    char sb[SMM_PATH], mf[SMM_PATH];
+    smm_sb_dir(sb, sizeof sb);
+    smm_join3(mf, sizeof mf, sb, "settings", "gdweave_mods.json");
+    CHECK(wf_file_has(mf, "\"PuppyGirl-TackleBox\"") && wf_file_has(mf, "\"TackleBox\"") && wf_file_has(mf, "\"0.5.2\""));
+    char tsha[72];
+    smm_join(p, sizeof p, fx, "PuppyGirl-TackleBox-0.5.2.zip");
+    smm_sha256_file(p, tsha);
+    CHECK(wf_file_has(mf, tsha));
+    smm_installed_scan(&inst);
+    CHECK(wf_has(&inst, "PuppyGirl-TackleBox", 1));
+    CHECK(inst.n == 1 && !strcmp(inst.v[0].known_version, "0.5.2") && inst.v[0].is_folder);
+    smm_installed_free(&inst);
+
+    SmmMods missing = {0};
+    smm_missing_deps(cute, &all, NULL, &missing);
+    CHECK(missing.n == 1 && !strcmp(missing.v[0].dll_name, "TeamLure-LureRefreshed"));
+    smm_mods_free(&missing);
+    memset(&missing, 0, sizeof missing);
+    smm_missing_deps(socks, &all, NULL, &missing);
+    CHECK(missing.n == 1 && !strcmp(missing.v[0].dll_name, "toes-NoNameFix"));
+    smm_mods_free(&missing);
+
+    CHECK(smm_mod_install(lure, NULL) == 0);
+    CHECK(smm_mod_install(refreshed, NULL) != 0);
+    CHECK(strstr(smm_error(), "Sulayre-Lure") != NULL);
+    smm_join3(p, sizeof p, mods, "Sulayre.Lure", "Sulayre.Lure.dll");
+    CHECK(wf_file_has(p, "fake dll for Lure\n"));
+    CHECK(smm_mod_uninstall("Sulayre-Lure") == 0 && !smm_os_exists(p));
+    CHECK(smm_mod_install(refreshed, NULL) == 0 && wf_file_has(p, "LureRefreshed"));
+    CHECK(smm_mod_install(refreshed, NULL) == 0 && wf_file_has(p, "LureRefreshed"));
+    CHECK(smm_mod_install(cute, NULL) == 0);
+    smm_join3(p, sizeof p, mods, "eng.cutecosmetics", "eng.cutecosmetics.pck");
+    CHECK(smm_os_is_file(p));
+
+    memset(&missing, 0, sizeof missing);
+    smm_missing_deps(socks, &all, NULL, &missing);
+    for (int i = 0; i < missing.n; i++) CHECK(smm_mod_install(&missing.v[i], NULL) == 0);
+    smm_mods_free(&missing);
+    smm_join3(p, sizeof p, mods, "NoNameFix", "NoNameFix.dll");
+    CHECK(smm_os_is_file(p));
+    CHECK(smm_mod_install(socks, NULL) == 0);
+    smm_join3(p, sizeof p, mods, "Toes.Socks", "socks.pck");
+    CHECK(smm_os_is_file(p));
+    CHECK(smm_mod_disable("toes-Socks") == 0);
+    smm_join3(p, sizeof p, mods, "Toes.Socks", "manifest.json.disabled");
+    smm_join3(q, sizeof q, mods, "Toes.Socks", "manifest.json");
+    CHECK(smm_os_is_file(p) && !smm_os_exists(q));
+    CHECK(smm_mod_is_disabled(socks) && !smm_mod_is_installed(socks, NULL));
+    smm_installed_scan(&inst);
+    CHECK(wf_has(&inst, "toes-Socks", 0) && wf_has(&inst, "toes-NoNameFix", 1));
+    smm_installed_free(&inst);
+    CHECK(smm_mod_enable("toes-Socks") == 0 && smm_os_is_file(q) && !smm_os_exists(p));
+    CHECK(smm_mod_is_installed(socks, NULL));
+
+    CHECK(smm_mod_install(calico, NULL) == 0);
+    smm_join3(p, sizeof p, gd, "configs", "Teemaw.Calico.json");
+    CHECK(wf_file_has(p, "SmoothCameraEnabled") && wf_file_has(mf, "\"Teemaw.Calico.json\""));
+    CHECK(smm_file_write(p, "{\"SmoothCameraEnabled\": false}", 29) == 0);
+    CHECK(smm_mod_install(calico, NULL) == 0);
+    CHECK(wf_file_has(p, "false"));
+
+    CHECK(smm_mod_install(cozy, NULL) == 0);
+    smm_join3(p, sizeof p, mods, "Moose1002.CozyCassettes", "CozyCassettes.pck");
+    smm_join3(q, sizeof q, mods, "Moose1002.CozyCassettes", "._CozyCassettes.pck");
+    CHECK(smm_os_is_file(p) && !smm_os_exists(q));
+    smm_join(q, sizeof q, mods, "__MACOSX");
+    CHECK(!smm_os_exists(q));
+
+    memset(&missing, 0, sizeof missing);
+    CHECK(smm_missing_deps(pack, &all, NULL, &missing) == 0);
+    smm_mods_free(&missing);
+    CHECK(!smm_mod_is_installed(pack, NULL));
+    CHECK(smm_mod_install(pack, NULL) == 0 && smm_mod_is_installed(pack, NULL));
+    smm_join(p, sizeof p, mods, "ChillPack");
+    CHECK(!smm_os_exists(p));
+
+    const char *bad[] = {"Bad-ZipSlip", "Bad-Absolute", "Bad-NoManifest", "Bad-BadId", "Bad-WrongSize"};
+    const char *bad_dirs[] = {"Slip", "Abs", "FILES", "x", "WrongSize"};
+    for (int i = 0; i < 5; i++) {
+        const SmmMod *b = wf_mod(&all, bad[i]);
+        CHECK(b && smm_mod_install(b, NULL) != 0);
+        CHECK(!smm_mod_is_installed(b, NULL));
+        smm_join(p, sizeof p, mods, bad_dirs[i]);
+        CHECK(!smm_os_exists(p));
+    }
+    char up[SMM_PATH];
+    smm_dirname(game, up, sizeof up);
+    smm_join(p, sizeof p, up, "evil.txt");
+    smm_join(q, sizeof q, gd, "evil.txt");
+    CHECK(!smm_os_exists(p) && !smm_os_exists(q));
+    smm_join(p, sizeof p, game, "evil.txt");
+    CHECK(!smm_os_exists(p));
+    smm_join(p, sizeof p, work, "evil.txt");
+    CHECK(!smm_os_exists(p));
+    CHECK(!wf_file_has(mf, "Bad-"));
+
+    SmmMod sbmod;
+    memset(&sbmod, 0, sizeof sbmod);
+    smm_copy(sbmod.name, sizeof sbmod.name, "Plain");
+    smm_copy(sbmod.dll_name, sizeof sbmod.dll_name, "Plain.dll");
+    smm_copy(sbmod.repo_url, sizeof sbmod.repo_url, "https://github.com/x/y");
+    CHECK(smm_mod_install(&sbmod, NULL) != 0);
+    smm_join(p, sizeof p, work, "Loose.dll");
+    smm_file_write(p, "MZ", 2);
+    CHECK(smm_mod_install_local(p) != 0);
+
+    SmmMod big = *tackle;
+    memset(&big.deps, 0, sizeof big.deps);
+    big.file_size = 300LL * 1024 * 1024;
+    CHECK(smm_mod_install(&big, NULL) != 0);
+    smm_join(p, sizeof p, work, "capped.zip");
+    CHECK(smm_http_download_max(tackle->download_url, p, NULL, "x", 0, 100, 100) != 0 && !smm_os_exists(p));
+
+    smm_installed_scan(&inst);
+    SmmMods latest = {0};
+    SmmMod newer = *tackle;
+    memset(&newer.deps, 0, sizeof newer.deps);
+    smm_copy(newer.version, sizeof newer.version, "0.6.0");
+    smm_mods_add(&latest, &newer);
+    smm_apply_latest_versions(&inst, &latest);
+    int upd = 0;
+    for (int i = 0; i < inst.n; i++)
+        if (!strcmp(inst.v[i].name, "PuppyGirl-TackleBox")) upd = smm_installed_update_available(&inst.v[i]);
+    CHECK(upd);
+    smm_mods_free(&latest);
+    CHECK(wf_has(&inst, "TeamLure-LureRefreshed", 1) && wf_has(&inst, "eng-cutecosmetics", 1) && wf_has(&inst, "Moose1002-Cozy_Cassettes", 1));
+    CHECK(!wf_has(&inst, "SomeOne-ChillPack", -1));
+    smm_installed_free(&inst);
+
+    SmmPackRoot roots[8];
+    CHECK(smm_pack_roots(roots, 8) == 1 && !strcmp(roots[0].prefix, "GDWeave/"));
+    SmmStrs files = {0};
+    smm_pack_files_for_export(&files);
+    int core = 0, cfg = 0;
+    for (int i = 0; i < files.n; i++) {
+        if (strstr(files.v[i], "GDWeave.dll")) core = 1;
+        if (strstr(files.v[i], "Teemaw.Calico.json")) cfg = 1;
+    }
+    CHECK(files.n > 0 && !core && cfg);
+    smm_strs_free(&files);
+
+    smm_join(p, sizeof p, mods, "TackleBox");
+    CHECK(smm_os_remove_tree(p) == 0);
+    smm_installed_scan(&inst);
+    CHECK(!wf_has(&inst, "PuppyGirl-TackleBox", -1));
+    smm_installed_free(&inst);
+    CHECK(!wf_file_has(mf, "PuppyGirl-TackleBox") && wf_file_has(mf, "toes-Socks"));
+
+    CHECK(smm_loader_toggle_mods(SMM_LOADER_GDWEAVE, game) == 0 && !smm_loader_mods_enabled(SMM_LOADER_GDWEAVE, game));
+    CHECK(smm_loader_toggle_mods(SMM_LOADER_GDWEAVE, game) == 0 && smm_loader_mods_enabled(SMM_LOADER_GDWEAVE, game));
+    CHECK(smm_mod_uninstall("NotNet-GDWeave") != 0);
+    CHECK(smm_mod_install(weave, NULL) == 0 && smm_mod_is_installed(weave, NULL));
+    CHECK(smm_loader_uninstall(SMM_LOADER_GDWEAVE, game) == 0 && !smm_os_exists(gd));
+
+    smm_copy(smm_settings.game_name, sizeof smm_settings.game_name, "Custom");
+    CHECK(smm_detect_loader() == SMM_LOADER_GDWEAVE);
+    smm_copy(smm_settings.game_path, sizeof smm_settings.game_path, old_path);
+    CHECK(smm_detect_loader() != SMM_LOADER_GDWEAVE);
+    smm_mods_free(&all);
+    smm_copy(smm_settings.game_name, sizeof smm_settings.game_name, old_name);
+    smm_copy(smm_settings.game_path, sizeof smm_settings.game_path, old_path);
+}
+
 int main(int argc, char **argv)
 {
     setvbuf(stdout, NULL, _IONBF, 0);
@@ -1393,6 +1668,7 @@ int main(int argc, char **argv)
     test_packs(work);
     test_queue();
     test_edges(work);
+    test_webfishing(work);
     printf("%d checks, %d failed\n", g_checks, g_fails);
     return g_fails ? 1 : 0;
 }

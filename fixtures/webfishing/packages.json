@@ -1,0 +1,541 @@
+[
+ {
+  "name": "GDWeave",
+  "full_name": "NotNet-GDWeave",
+  "owner": "NotNet",
+  "package_url": "https://thunderstore.io/c/webfishing/p/NotNet/GDWeave/",
+  "donation_link": null,
+  "date_created": "2024-11-01T00:00:00Z",
+  "date_updated": "2024-11-11T00:00:00Z",
+  "uuid4": "00000000-0000-0000-0000-000000000000",
+  "rating_score": 100,
+  "is_pinned": true,
+  "is_deprecated": false,
+  "has_nsfw_content": false,
+  "categories": [
+   "Mods"
+  ],
+  "versions": [
+   {
+    "name": "GDWeave",
+    "full_name": "NotNet-GDWeave-2.0.14",
+    "description": "Mod loader & runtime script patching for Godot",
+    "icon": "https://gcdn.thunderstore.io/live/repository/icons/NotNet-GDWeave-2.0.14.png",
+    "version_number": "2.0.14",
+    "dependencies": [],
+    "download_url": "https://thunderstore.io/package/download/NotNet/GDWeave/2.0.14/",
+    "downloads": 1000,
+    "date_created": "2024-11-11T00:00:00Z",
+    "website_url": "",
+    "is_active": true,
+    "uuid4": "00000000-0000-0000-0001-000000000000",
+    "file_size": 701
+   }
+  ]
+ },
+ {
+  "name": "TackleBox",
+  "full_name": "PuppyGirl-TackleBox",
+  "owner": "PuppyGirl",
+  "package_url": "https://thunderstore.io/c/webfishing/p/PuppyGirl/TackleBox/",
+  "donation_link": null,
+  "date_created": "2024-11-01T00:00:00Z",
+  "date_updated": "2024-11-11T00:00:00Z",
+  "uuid4": "00000000-0000-0000-0000-000000000001",
+  "rating_score": 99,
+  "is_pinned": false,
+  "is_deprecated": false,
+  "has_nsfw_content": false,
+  "categories": [
+   "Mods"
+  ],
+  "versions": [
+   {
+    "name": "TackleBox",
+    "full_name": "PuppyGirl-TackleBox-0.5.2",
+    "description": "A mod menu for WEBFISHING and config API for mod devs!",
+    "icon": "https://gcdn.thunderstore.io/live/repository/icons/PuppyGirl-TackleBox-0.5.2.png",
+    "version_number": "0.5.2",
+    "dependencies": [
+     "NotNet-GDWeave-2.0.14"
+    ],
+    "download_url": "https://thunderstore.io/package/download/PuppyGirl/TackleBox/0.5.2/",
+    "downloads": 999,
+    "date_created": "2024-11-11T00:00:00Z",
+    "website_url": "",
+    "is_active": true,
+    "uuid4": "00000000-0000-0000-0001-000000000001",
+    "file_size": 1095
+   }
+  ]
+ },
+ {
+  "name": "Lure",
+  "full_name": "Sulayre-Lure",
+  "owner": "Sulayre",
+  "package_url": "https://thunderstore.io/c/webfishing/p/Sulayre/Lure/",
+  "donation_link": null,
+  "date_created": "2024-11-01T00:00:00Z",
+  "date_updated": "2024-11-11T00:00:00Z",
+  "uuid4": "00000000-0000-0000-0000-000000000002",
+  "rating_score": 98,
+  "is_pinned": false,
+  "is_deprecated": false,
+  "has_nsfw_content": false,
+  "categories": [
+   "Mods"
+  ],
+  "versions": [
+   {
+    "name": "Lure",
+    "full_name": "Sulayre-Lure-4.2.2",
+    "description": "Legacy version of the content API",
+    "icon": "https://gcdn.thunderstore.io/live/repository/icons/Sulayre-Lure-4.2.2.png",
+    "version_number": "4.2.2",
+    "dependencies": [
+     "NotNet-GDWeave-2.0.14"
+    ],
+    "download_url": "https://thunderstore.io/package/download/Sulayre/Lure/4.2.2/",
+    "downloads": 998,
+    "date_created": "2024-11-11T00:00:00Z",
+    "website_url": "",
+    "is_active": true,
+    "uuid4": "00000000-0000-0000-0001-000000000002",
+    "file_size": 907
+   }
+  ]
+ },
+ {
+  "name": "LureRefreshed",
+  "full_name": "TeamLure-LureRefreshed",
+  "owner": "TeamLure",
+  "package_url": "https://thunderstore.io/c/webfishing/p/TeamLure/LureRefreshed/",
+  "donation_link": null,
+  "date_created": "2024-11-01T00:00:00Z",
+  "date_updated": "2024-11-11T00:00:00Z",
+  "uuid4": "00000000-0000-0000-0000-000000000003",
+  "rating_score": 97,
+  "is_pinned": false,
+  "is_deprecated": false,
+  "has_nsfw_content": false,
+  "categories": [
+   "Mods"
+  ],
+  "versions": [
+   {
+    "name": "LureRefreshed",
+    "full_name": "TeamLure-LureRefreshed-4.3.1",
+    "description": "Content API for WEBFISHING",
+    "icon": "https://gcdn.thunderstore.io/live/repository/icons/TeamLure-LureRefreshed-4.3.1.png",
+    "version_number": "4.3.1",
+    "dependencies": [
+     "NotNet-GDWeave-2.0.14"
+    ],
+    "download_url": "https://thunderstore.io/package/download/TeamLure/LureRefreshed/4.3.1/",
+    "downloads": 997,
+    "date_created": "2024-11-11T00:00:00Z",
+    "website_url": "",
+    "is_active": true,
+    "uuid4": "00000000-0000-0000-0001-000000000003",
+    "file_size": 1261
+   }
+  ]
+ },
+ {
+  "name": "cutecosmetics",
+  "full_name": "eng-cutecosmetics",
+  "owner": "eng",
+  "package_url": "https://thunderstore.io/c/webfishing/p/eng/cutecosmetics/",
+  "donation_link": null,
+  "date_created": "2024-11-01T00:00:00Z",
+  "date_updated": "2024-11-11T00:00:00Z",
+  "uuid4": "00000000-0000-0000-0000-000000000004",
+  "rating_score": 96,
+  "is_pinned": false,
+  "is_deprecated": false,
+  "has_nsfw_content": false,
+  "categories": [
+   "Mods"
+  ],
+  "versions": [
+   {
+    "name": "cutecosmetics",
+    "full_name": "eng-cutecosmetics-1.3.2",
+    "description": "Adds some cute cosmetics!",
+    "icon": "https://gcdn.thunderstore.io/live/repository/icons/eng-cutecosmetics-1.3.2.png",
+    "version_number": "1.3.2",
+    "dependencies": [
+     "TeamLure-LureRefreshed-4.3.0",
+     "NotNet-GDWeave-2.0.12"
+    ],
+    "download_url": "https://thunderstore.io/package/download/eng/cutecosmetics/1.3.2/",
+    "downloads": 996,
+    "date_created": "2024-11-11T00:00:00Z",
+    "website_url": "",
+    "is_active": true,
+    "uuid4": "00000000-0000-0000-0001-000000000004",
+    "file_size": 862
+   }
+  ]
+ },
+ {
+  "name": "NoNameFix",
+  "full_name": "toes-NoNameFix",
+  "owner": "toes",
+  "package_url": "https://thunderstore.io/c/webfishing/p/toes/NoNameFix/",
+  "donation_link": null,
+  "date_created": "2024-11-01T00:00:00Z",
+  "date_updated": "2024-11-11T00:00:00Z",
+  "uuid4": "00000000-0000-0000-0000-000000000005",
+  "rating_score": 95,
+  "is_pinned": false,
+  "is_deprecated": false,
+  "has_nsfw_content": false,
+  "categories": [
+   "Mods"
+  ],
+  "versions": [
+   {
+    "name": "NoNameFix",
+    "full_name": "toes-NoNameFix-1.0.0",
+    "description": "Fixes blank names",
+    "icon": "https://gcdn.thunderstore.io/live/repository/icons/toes-NoNameFix-1.0.0.png",
+    "version_number": "1.0.0",
+    "dependencies": [],
+    "download_url": "https://thunderstore.io/package/download/toes/NoNameFix/1.0.0/",
+    "downloads": 995,
+    "date_created": "2024-11-11T00:00:00Z",
+    "website_url": "",
+    "is_active": true,
+    "uuid4": "00000000-0000-0000-0001-000000000005",
+    "file_size": 859
+   }
+  ]
+ },
+ {
+  "name": "Socks",
+  "full_name": "toes-Socks",
+  "owner": "toes",
+  "package_url": "https://thunderstore.io/c/webfishing/p/toes/Socks/",
+  "donation_link": null,
+  "date_created": "2024-11-01T00:00:00Z",
+  "date_updated": "2024-11-11T00:00:00Z",
+  "uuid4": "00000000-0000-0000-0000-000000000006",
+  "rating_score": 94,
+  "is_pinned": false,
+  "is_deprecated": false,
+  "has_nsfw_content": false,
+  "categories": [
+   "Mods"
+  ],
+  "versions": [
+   {
+    "name": "Socks",
+    "full_name": "toes-Socks-0.1001.5",
+    "description": "Library for building mods",
+    "icon": "https://gcdn.thunderstore.io/live/repository/icons/toes-Socks-0.1001.5.png",
+    "version_number": "0.1001.5",
+    "dependencies": [
+     "toes-NoNameFix-1.0.0"
+    ],
+    "download_url": "https://thunderstore.io/package/download/toes/Socks/0.1001.5/",
+    "downloads": 994,
+    "date_created": "2024-11-11T00:00:00Z",
+    "website_url": "",
+    "is_active": true,
+    "uuid4": "00000000-0000-0000-0001-000000000006",
+    "file_size": 1073
+   }
+  ]
+ },
+ {
+  "name": "Calico",
+  "full_name": "Teemaw-Calico",
+  "owner": "Teemaw",
+  "package_url": "https://thunderstore.io/c/webfishing/p/Teemaw/Calico/",
+  "donation_link": null,
+  "date_created": "2024-11-01T00:00:00Z",
+  "date_updated": "2024-11-11T00:00:00Z",
+  "uuid4": "00000000-0000-0000-0000-000000000007",
+  "rating_score": 93,
+  "is_pinned": false,
+  "is_deprecated": false,
+  "has_nsfw_content": false,
+  "categories": [
+   "Mods"
+  ],
+  "versions": [
+   {
+    "name": "Calico",
+    "full_name": "Teemaw-Calico-0.7.2",
+    "description": "Anti-lag improvements",
+    "icon": "https://gcdn.thunderstore.io/live/repository/icons/Teemaw-Calico-0.7.2.png",
+    "version_number": "0.7.2",
+    "dependencies": [
+     "NotNet-GDWeave-2.0.14"
+    ],
+    "download_url": "https://thunderstore.io/package/download/Teemaw/Calico/0.7.2/",
+    "downloads": 993,
+    "date_created": "2024-11-11T00:00:00Z",
+    "website_url": "",
+    "is_active": true,
+    "uuid4": "00000000-0000-0000-0001-000000000007",
+    "file_size": 1188
+   }
+  ]
+ },
+ {
+  "name": "Cozy_Cassettes",
+  "full_name": "Moose1002-Cozy_Cassettes",
+  "owner": "Moose1002",
+  "package_url": "https://thunderstore.io/c/webfishing/p/Moose1002/Cozy_Cassettes/",
+  "donation_link": null,
+  "date_created": "2024-11-01T00:00:00Z",
+  "date_updated": "2024-11-11T00:00:00Z",
+  "uuid4": "00000000-0000-0000-0000-000000000008",
+  "rating_score": 92,
+  "is_pinned": false,
+  "is_deprecated": false,
+  "has_nsfw_content": false,
+  "categories": [
+   "Mods"
+  ],
+  "versions": [
+   {
+    "name": "Cozy_Cassettes",
+    "full_name": "Moose1002-Cozy_Cassettes-1.5.0",
+    "description": "Cassettes",
+    "icon": "https://gcdn.thunderstore.io/live/repository/icons/Moose1002-Cozy_Cassettes-1.5.0.png",
+    "version_number": "1.5.0",
+    "dependencies": [
+     "NotNet-GDWeave-2.0.14"
+    ],
+    "download_url": "https://thunderstore.io/package/download/Moose1002/Cozy_Cassettes/1.5.0/",
+    "downloads": 992,
+    "date_created": "2024-11-11T00:00:00Z",
+    "website_url": "",
+    "is_active": true,
+    "uuid4": "00000000-0000-0000-0001-000000000008",
+    "file_size": 1269
+   }
+  ]
+ },
+ {
+  "name": "ChillPack",
+  "full_name": "SomeOne-ChillPack",
+  "owner": "SomeOne",
+  "package_url": "https://thunderstore.io/c/webfishing/p/SomeOne/ChillPack/",
+  "donation_link": null,
+  "date_created": "2024-11-01T00:00:00Z",
+  "date_updated": "2024-11-11T00:00:00Z",
+  "uuid4": "00000000-0000-0000-0000-000000000009",
+  "rating_score": 91,
+  "is_pinned": false,
+  "is_deprecated": false,
+  "has_nsfw_content": false,
+  "categories": [
+   "Mods"
+  ],
+  "versions": [
+   {
+    "name": "ChillPack",
+    "full_name": "SomeOne-ChillPack-1.0.0",
+    "description": "A modpack",
+    "icon": "https://gcdn.thunderstore.io/live/repository/icons/SomeOne-ChillPack-1.0.0.png",
+    "version_number": "1.0.0",
+    "dependencies": [
+     "PuppyGirl-TackleBox-0.5.2",
+     "Teemaw-Calico-0.7.2",
+     "NotNet-GDWeave-2.0.14"
+    ],
+    "download_url": "https://thunderstore.io/package/download/SomeOne/ChillPack/1.0.0/",
+    "downloads": 991,
+    "date_created": "2024-11-11T00:00:00Z",
+    "website_url": "",
+    "is_active": true,
+    "uuid4": "00000000-0000-0000-0001-000000000009",
+    "file_size": 492
+   }
+  ]
+ },
+ {
+  "name": "ZipSlip",
+  "full_name": "Bad-ZipSlip",
+  "owner": "Bad",
+  "package_url": "https://thunderstore.io/c/webfishing/p/Bad/ZipSlip/",
+  "donation_link": null,
+  "date_created": "2024-11-01T00:00:00Z",
+  "date_updated": "2024-11-11T00:00:00Z",
+  "uuid4": "00000000-0000-0000-0000-000000000010",
+  "rating_score": 90,
+  "is_pinned": false,
+  "is_deprecated": false,
+  "has_nsfw_content": false,
+  "categories": [
+   "Mods"
+  ],
+  "versions": [
+   {
+    "name": "ZipSlip",
+    "full_name": "Bad-ZipSlip-1.0.0",
+    "description": "fixture: path traversal",
+    "icon": "https://gcdn.thunderstore.io/live/repository/icons/Bad-ZipSlip-1.0.0.png",
+    "version_number": "1.0.0",
+    "dependencies": [
+     "NotNet-GDWeave-2.0.14"
+    ],
+    "download_url": "https://thunderstore.io/package/download/Bad/ZipSlip/1.0.0/",
+    "downloads": 990,
+    "date_created": "2024-11-11T00:00:00Z",
+    "website_url": "",
+    "is_active": true,
+    "uuid4": "00000000-0000-0000-0001-000000000010",
+    "file_size": 828
+   }
+  ]
+ },
+ {
+  "name": "Absolute",
+  "full_name": "Bad-Absolute",
+  "owner": "Bad",
+  "package_url": "https://thunderstore.io/c/webfishing/p/Bad/Absolute/",
+  "donation_link": null,
+  "date_created": "2024-11-01T00:00:00Z",
+  "date_updated": "2024-11-11T00:00:00Z",
+  "uuid4": "00000000-0000-0000-0000-000000000011",
+  "rating_score": 89,
+  "is_pinned": false,
+  "is_deprecated": false,
+  "has_nsfw_content": false,
+  "categories": [
+   "Mods"
+  ],
+  "versions": [
+   {
+    "name": "Absolute",
+    "full_name": "Bad-Absolute-1.0.0",
+    "description": "fixture: drive path",
+    "icon": "https://gcdn.thunderstore.io/live/repository/icons/Bad-Absolute-1.0.0.png",
+    "version_number": "1.0.0",
+    "dependencies": [
+     "NotNet-GDWeave-2.0.14"
+    ],
+    "download_url": "https://thunderstore.io/package/download/Bad/Absolute/1.0.0/",
+    "downloads": 989,
+    "date_created": "2024-11-11T00:00:00Z",
+    "website_url": "",
+    "is_active": true,
+    "uuid4": "00000000-0000-0000-0001-000000000011",
+    "file_size": 787
+   }
+  ]
+ },
+ {
+  "name": "NoManifest",
+  "full_name": "Bad-NoManifest",
+  "owner": "Bad",
+  "package_url": "https://thunderstore.io/c/webfishing/p/Bad/NoManifest/",
+  "donation_link": null,
+  "date_created": "2024-11-01T00:00:00Z",
+  "date_updated": "2024-11-11T00:00:00Z",
+  "uuid4": "00000000-0000-0000-0000-000000000012",
+  "rating_score": 88,
+  "is_pinned": false,
+  "is_deprecated": false,
+  "has_nsfw_content": false,
+  "categories": [
+   "Mods"
+  ],
+  "versions": [
+   {
+    "name": "NoManifest",
+    "full_name": "Bad-NoManifest-1.0.0",
+    "description": "fixture: nothing GDWeave can load",
+    "icon": "https://gcdn.thunderstore.io/live/repository/icons/Bad-NoManifest-1.0.0.png",
+    "version_number": "1.0.0",
+    "dependencies": [
+     "NotNet-GDWeave-2.0.14"
+    ],
+    "download_url": "https://thunderstore.io/package/download/Bad/NoManifest/1.0.0/",
+    "downloads": 988,
+    "date_created": "2024-11-11T00:00:00Z",
+    "website_url": "",
+    "is_active": true,
+    "uuid4": "00000000-0000-0000-0001-000000000012",
+    "file_size": 582
+   }
+  ]
+ },
+ {
+  "name": "BadId",
+  "full_name": "Bad-BadId",
+  "owner": "Bad",
+  "package_url": "https://thunderstore.io/c/webfishing/p/Bad/BadId/",
+  "donation_link": null,
+  "date_created": "2024-11-01T00:00:00Z",
+  "date_updated": "2024-11-11T00:00:00Z",
+  "uuid4": "00000000-0000-0000-0000-000000000013",
+  "rating_score": 87,
+  "is_pinned": false,
+  "is_deprecated": false,
+  "has_nsfw_content": false,
+  "categories": [
+   "Mods"
+  ],
+  "versions": [
+   {
+    "name": "BadId",
+    "full_name": "Bad-BadId-1.0.0",
+    "description": "fixture: unsafe id",
+    "icon": "https://gcdn.thunderstore.io/live/repository/icons/Bad-BadId-1.0.0.png",
+    "version_number": "1.0.0",
+    "dependencies": [
+     "NotNet-GDWeave-2.0.14"
+    ],
+    "download_url": "https://thunderstore.io/package/download/Bad/BadId/1.0.0/",
+    "downloads": 987,
+    "date_created": "2024-11-11T00:00:00Z",
+    "website_url": "",
+    "is_active": true,
+    "uuid4": "00000000-0000-0000-0001-000000000013",
+    "file_size": 602
+   }
+  ]
+ },
+ {
+  "name": "WrongSize",
+  "full_name": "Bad-WrongSize",
+  "owner": "Bad",
+  "package_url": "https://thunderstore.io/c/webfishing/p/Bad/WrongSize/",
+  "donation_link": null,
+  "date_created": "2024-11-01T00:00:00Z",
+  "date_updated": "2024-11-11T00:00:00Z",
+  "uuid4": "00000000-0000-0000-0000-000000000014",
+  "rating_score": 86,
+  "is_pinned": false,
+  "is_deprecated": false,
+  "has_nsfw_content": false,
+  "categories": [
+   "Mods"
+  ],
+  "versions": [
+   {
+    "name": "WrongSize",
+    "full_name": "Bad-WrongSize-1.0.0",
+    "description": "fixture: listed size is wrong",
+    "icon": "https://gcdn.thunderstore.io/live/repository/icons/Bad-WrongSize-1.0.0.png",
+    "version_number": "1.0.0",
+    "dependencies": [
+     "NotNet-GDWeave-2.0.14"
+    ],
+    "download_url": "https://thunderstore.io/package/download/Bad/WrongSize/1.0.0/",
+    "downloads": 986,
+    "date_created": "2024-11-11T00:00:00Z",
+    "website_url": "",
+    "is_active": true,
+    "uuid4": "00000000-0000-0000-0001-000000000014",
+    "file_size": 866
+   }
+  ]
+ }
+]

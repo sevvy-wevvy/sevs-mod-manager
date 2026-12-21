@@ -117,6 +117,7 @@ int smm_demo_http(const char *url, const char *post, SmmBuf *out, int *handled)
     }
     *handled = 1;
     char act[64], tab[64];
+    if (strstr(url, "thunderstore.io/c/webfishing/api/v1/package/")) return serve_file("webfishing/packages.json", out);
     if (strstr(url, "thunderstore.io/c/") && strstr(url, "/api/v1/package/")) return serve_file("thunderstore_packages.json", out);
     if (strstr(url, "monkeforge.org/api/v1/mods")) return serve_monkeforge(url, out);
     if (strstr(url, "cyberstorm/community")) return serve_file("communities.json", out);
@@ -221,9 +222,20 @@ int smm_demo_download(const char *url, const char *dest, int *handled)
         smm_buf_free(&dll);
         return smm_zipw_close(&w);
     }
-    char owner[96] = "", name[96] = "";
+    if (strstr(url, "github.com/NotNite/GDWeave/")) {
+        char src[SMM_PATH];
+        fx("webfishing/GDWeave.zip", src, sizeof src);
+        return smm_os_copy(src, dest);
+    }
+    char owner[96] = "", name[96] = "", ver[48] = "";
     const char *d = strstr(url, "/package/download/");
-    if (d) sscanf(d + 18, "%95[^/]/%95[^/]", owner, name);
+    if (d) sscanf(d + 18, "%95[^/]/%95[^/]/%47[^/]", owner, name, ver);
+    if (d && name[0] && ver[0]) {
+        char fn[300], src[SMM_PATH];
+        smm_fmt(fn, sizeof fn, "webfishing/%s-%s-%s.zip", owner, name, ver);
+        fx(fn, src, sizeof src);
+        if (smm_os_is_file(src)) return smm_os_copy(src, dest);
+    }
     if (d && name[0]) {
         SmmZipWriter w;
         if (smm_zipw_open(&w, dest) != 0) return -1;
