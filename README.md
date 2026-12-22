@@ -1,8 +1,7 @@
 <h1 align="center">🐒 Sevs Mod Manager 🐒</h1>
 
 <p align="center">
-<b>I made this because i hate every other one. This mod manager one does Gorilla Tag, ULTRAKILL, REPO, White Knuckle, BONELAB and anything else made in unity, plus WEBFISHING (godot), on Linux, Windows and Mac.<br>
-Add your own mods to the SB/SMM library at <a href=https://sevvy-wevvy.com/mods/sb/dashboard/>sevvy-wevvy.com/mods/sb/dashboard</a>!<br><br>
+<b>I made this because i hate every other one. It does Gorilla Tag, lots of other unity games, Geometry Dash and a bunch of godot games, on Linux, Windows and Mac.</b><br><br>
 Do you like this project? If so, please let me know! <a href="https://sevvy-wevvy.com/discord">Discord</a>
 </p>
 
@@ -55,19 +54,60 @@ Windows might show a SmartScreen warning because the exe isnt signed, click More
 
 </details>
 
+<details open>
+<summary align="center"><b>🎮 Supported Games 🎮</b></summary>
+
+<div align="center">
+
+| Game | Mod loader | Mods come from |
+|---|---|---|
+| Gorilla Tag | BepInEx | MonkeForge (default) or Thunderstore |
+| ULTRAKILL | BepInEx | Thunderstore |
+| REPO | BepInEx | Thunderstore |
+| White Knuckle | BepInEx | Thunderstore |
+| Lethal Company | BepInEx | Thunderstore |
+| Valheim | BepInEx | Thunderstore |
+| Risk of Rain 2 | BepInEx | Thunderstore |
+| PEAK | BepInEx | Thunderstore |
+| Content Warning | BepInEx | Thunderstore |
+| Muck | BepInEx | Thunderstore |
+| Subnautica | BepInEx | Thunderstore |
+| BONELAB | MelonLoader | Thunderstore |
+| BONEWORKS | MelonLoader 0.5.7 | Thunderstore |
+| Geometry Dash | Geode | Geode index |
+| WEBFISHING | GDWeave | Thunderstore |
+| Brotato | Godot Mod Loader (built in) | Thunderstore |
+| Dome Keeper | Godot Mod Loader (built in) | your own .zip files (Thunderstore has none yet) |
+| Windowkill | Godot Mod Loader (built in) | your own .zip files |
+| Endoparasitic | Godot Mod Loader (built in) | your own .zip files |
+
+</div>
+
+<p align="center">
+Other unity games work too, just point it at the exe with Custom game. For other godot games you can pick the loader yourself in Settings.<br>
+BONELAB and BONEWORKS means code mods from Thunderstore, not the mod.io levels and avatars.<br>
+Geometry Dash, the built in godot ones and BONEWORKS are brand new and i havent tried them in a real install yet, so tell me if somethings broke.
+</p>
+
+</details>
+
 <details>
 <summary align="center"><b>📸 Screenshots 📸</b></summary>
 
 <p align="center">
 <img src="https://github.com/sevvy-wevvy/sevs-mod-manager/blob/main/docs/installed.png?raw=true" width=48%>
-<img src="https://github.com/sevvy-wevvy/sevs-mod-manager/blob/main/docs/logs.png?raw=true" width=48%><br>
+<img src="https://github.com/sevvy-wevvy/sevs-mod-manager/blob/main/docs/logs.png?raw=true" width=48%>
 <img src="https://github.com/sevvy-wevvy/sevs-mod-manager/blob/main/docs/r2modman.png?raw=true" width=48%>
-<img src="https://github.com/sevvy-wevvy/sevs-mod-manager/blob/main/docs/monke.png?raw=true" width=48%><br>
+<img src="https://github.com/sevvy-wevvy/sevs-mod-manager/blob/main/docs/monke.png?raw=true" width=48%>
+<img src="https://github.com/sevvy-wevvy/sevs-mod-manager/blob/main/docs/grid.png?raw=true" width=48%>
+<img src="https://github.com/sevvy-wevvy/sevs-mod-manager/blob/main/docs/compact.png?raw=true" width=48%>
+<img src="https://github.com/sevvy-wevvy/sevs-mod-manager/blob/main/docs/bigpicture.png?raw=true" width=48%>
+<img src="https://github.com/sevvy-wevvy/sevs-mod-manager/blob/main/docs/geometrydash.png?raw=true" width=48%>
 <img src="https://github.com/sevvy-wevvy/sevs-mod-manager/blob/main/docs/picker.png?raw=true" width=48%>
 <img src="https://github.com/sevvy-wevvy/sevs-mod-manager/blob/main/docs/loadouts.png?raw=true" width=48%>
 </p>
 
-<p align="center">Installed, Logs, the r2modman and MonkeModManager layouts, the game picker and Loadouts. You can switch layout and theme in Settings and it changes instantly.</p>
+<p align="center">Installed, Logs, the r2modman, MonkeModManager, Grid, Compact and Big Picture layouts, Geometry Dash, the game picker and Loadouts. You can switch layout and theme in Settings and it changes instantly.</p>
 
 </details>
 
@@ -76,13 +116,13 @@ Windows might show a SmartScreen warning because the exe isnt signed, click More
 
 <p align="center">
 <b>Mods</b><br>
-Browse and download mods from Thunderstore<br>
-Browse, download, and upvote mods from the official SB API<br>
-Gorilla Tag also gets <a href="https://monkeforge.org">MonkeForge</a>, and every download is checked against its SHA-256<br>
+Browse and download from Thunderstore, MonkeForge and the Geode index<br>
+Gorilla Tag uses <a href="https://monkeforge.org">MonkeForge</a> by default, you can switch it to Thunderstore<br>
+MonkeForge and Geode downloads are checked against their SHA-256<br>
 Search and filter mods (All / Featured / Verified / Unverified)<br>
 Warns before installing unverified mods<br>
-Auto-installs a mods dependencies and the right mod loader (BepInEx, MelonLoader or GDWeave)<br>
-Install your own DLLs, or drag and drop them onto the window<br><br>
+Auto-installs dependencies and the right mod loader (BepInEx, MelonLoader, GDWeave or Geode)<br>
+Install your own .dll, .zip or .geode files, or drag and drop them onto the window<br><br>
 
 <b>Installed</b><br>
 Enable, disable, update and delete mods, or update everything in one click<br>
@@ -96,11 +136,14 @@ Edit BepInEx and MelonLoader configs right in the app<br><br>
 Live game log, your last 10 sessions, search and filters<br>
 "Possible culprit" banner when a mod crashes your game<br><br>
 
+<b>Speed</b><br>
+Mod lists and icons are cached on disk so it opens fast and still works when a site is down. Press Refresh to grab a new list.<br><br>
+
 <b>Games</b><br>
 Finds your Steam games on every OS, Proton included, and switches between them in one click<br>
-On Linux it sets up BepInEx, MelonLoader and GDWeave for Proton for you (the Steam launch option), or press Configure to Proton in Settings<br>
+On Linux it sets up BepInEx, MelonLoader, GDWeave and Geode for Proton for you (the Steam launch option), or press Configure to Proton in Settings<br>
 Shows each games own icon<br>
-Three layouts (Sev's Mod Manager, r2modman and MonkeModManager style) and five themes, all switch live<br>
+Six layouts (Sev's Mod Manager, r2modman, MonkeModManager, Grid, Compact and Big Picture) and five themes, all switch live<br>
 </p>
 
 </details>
