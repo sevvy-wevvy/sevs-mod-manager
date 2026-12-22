@@ -1,0 +1,24 @@
+{
+ "error": "",
+ "payload": {
+  "name": "BetterEdit",
+  "description": "BetterEdit for Geometry Dash",
+  "version": "6.11.0",
+  "download_link": "https://api.geode-sdk.org/v1/mods/hjfod.betteredit/versions/6.11.0/download",
+  "hash": "bc1345df918671da8e851050af69706dd050dffd2f0c2034611741ba1086e9df",
+  "dependencies": [
+   {
+    "mod_id": "geode.node-ids",
+    "version": ">=1.0.0",
+    "importance": "required",
+    "required": true
+   },
+   {
+    "mod_id": "geode.custom-keybinds",
+    "version": ">=1.9.0",
+    "importance": "required",
+    "required": true
+   }
+  ]
+ }
+}

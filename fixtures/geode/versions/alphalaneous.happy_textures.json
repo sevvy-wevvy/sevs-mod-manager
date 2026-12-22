@@ -1,0 +1,11 @@
+{
+ "error": "",
+ "payload": {
+  "name": "Happy Textures",
+  "description": "Happy Textures for Geometry Dash",
+  "version": "1.5.2",
+  "download_link": "https://api.geode-sdk.org/v1/mods/alphalaneous.happy_textures/versions/1.5.2/download",
+  "hash": "2baf0e98460e45d9151d7358839f6231759bb49f841d65751ad57f886e5148ef",
+  "dependencies": []
+ }
+}

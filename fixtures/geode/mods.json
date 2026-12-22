@@ -1,0 +1,128 @@
+{
+ "error": "",
+ "payload": {
+  "data": [
+   {
+    "id": "geode.node-ids",
+    "featured": true,
+    "download_count": 9100000,
+    "developers": [
+     {
+      "display_name": "Geode Team",
+      "is_owner": true
+     }
+    ],
+    "versions": [
+     {
+      "name": "Node IDs",
+      "description": "Node IDs for Geometry Dash",
+      "version": "1.21.1",
+      "download_link": "https://api.geode-sdk.org/v1/mods/geode.node-ids/versions/1.21.1/download",
+      "hash": "ed7d5f3781601e13e1e77a6ae77c77bffb1fcae0aad79a8279fb28e2fa3619ae"
+     }
+    ]
+   },
+   {
+    "id": "geode.custom-keybinds",
+    "featured": false,
+    "download_count": 4200000,
+    "developers": [
+     {
+      "display_name": "Geode Team",
+      "is_owner": true
+     }
+    ],
+    "versions": [
+     {
+      "name": "Custom Keybinds",
+      "description": "Custom Keybinds for Geometry Dash",
+      "version": "1.10.3",
+      "download_link": "https://api.geode-sdk.org/v1/mods/geode.custom-keybinds/versions/1.10.3/download",
+      "hash": "fdcb2348d99a0f0656ffd7e056445e2f1884d0a939a8ada0a8757fe7f5eedea6"
+     }
+    ]
+   },
+   {
+    "id": "hjfod.betteredit",
+    "featured": true,
+    "download_count": 2500000,
+    "developers": [
+     {
+      "display_name": "HJfod",
+      "is_owner": true
+     }
+    ],
+    "versions": [
+     {
+      "name": "BetterEdit",
+      "description": "BetterEdit for Geometry Dash",
+      "version": "6.11.0",
+      "download_link": "https://api.geode-sdk.org/v1/mods/hjfod.betteredit/versions/6.11.0/download",
+      "hash": "bc1345df918671da8e851050af69706dd050dffd2f0c2034611741ba1086e9df"
+     }
+    ]
+   },
+   {
+    "id": "eclipse.eclipse-menu",
+    "featured": false,
+    "download_count": 1800000,
+    "developers": [
+     {
+      "display_name": "Eclipse Team",
+      "is_owner": true
+     }
+    ],
+    "versions": [
+     {
+      "name": "Eclipse Menu",
+      "description": "Eclipse Menu for Geometry Dash",
+      "version": "1.3.0",
+      "download_link": "https://api.geode-sdk.org/v1/mods/eclipse.eclipse-menu/versions/1.3.0/download",
+      "hash": "40bff244707a45609fb276f29a7010e836f939aec63dc4e415693274ff79cb43"
+     }
+    ]
+   },
+   {
+    "id": "alphalaneous.happy_textures",
+    "featured": false,
+    "download_count": 900000,
+    "developers": [
+     {
+      "display_name": "Alphalaneous",
+      "is_owner": true
+     }
+    ],
+    "versions": [
+     {
+      "name": "Happy Textures",
+      "description": "Happy Textures for Geometry Dash",
+      "version": "1.5.2",
+      "download_link": "https://api.geode-sdk.org/v1/mods/alphalaneous.happy_textures/versions/1.5.2/download",
+      "hash": "2baf0e98460e45d9151d7358839f6231759bb49f841d65751ad57f886e5148ef"
+     }
+    ]
+   },
+   {
+    "id": "cvolton.betterinfo",
+    "featured": false,
+    "download_count": 700000,
+    "developers": [
+     {
+      "display_name": "Cvolton",
+      "is_owner": true
+     }
+    ],
+    "versions": [
+     {
+      "name": "BetterInfo",
+      "description": "BetterInfo for Geometry Dash",
+      "version": "4.3.1",
+      "download_link": "https://api.geode-sdk.org/v1/mods/cvolton.betterinfo/versions/4.3.1/download",
+      "hash": "85c402a21e462378e8da8bc0ebcf3fa992daca3f7c0e6f8a3c2c71a3daa43d26"
+     }
+    ]
+   }
+  ],
+  "count": 6
+ }
+}

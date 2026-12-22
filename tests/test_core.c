@@ -10,10 +10,10 @@ static int g_checks, g_fails;
 
 static void test_cmdline(void)
 {
-    const char *a[] = {"curl", "https://sevvy-wevvy.com/mods/sb/api.php?action=register_game&slug=gorillatag", "\n%{http_code}", "C:\\Program Files\\x\\", "say \"hi\"", "", NULL};
+    const char *a[] = {"curl", "https://thunderstore.io/api/experimental/community/?a=1&b=2", "\n%{http_code}", "C:\\Program Files\\x\\", "say \"hi\"", "", NULL};
     SmmBuf b = {0};
     smm_cmdline_quote(a, &b);
-    CHECK(strstr(b.p, "\"https://sevvy-wevvy.com/mods/sb/api.php?action=register_game&slug=gorillatag\"") != NULL);
+    CHECK(strstr(b.p, "\"https://thunderstore.io/api/experimental/community/?a=1&b=2\"") != NULL);
     CHECK(strchr(b.p, '/') != NULL && strstr(b.p, "https:\\") == NULL);
     CHECK(strstr(b.p, "\"C:\\Program Files\\x\\\\\"") != NULL);
     CHECK(strstr(b.p, "\"say \\\"hi\\\"\"") != NULL);
@@ -286,28 +286,9 @@ static void test_thunderstore(void)
     smm_mods_free(&all);
 }
 
-static void test_sb(void)
+static void test_version_check(void)
 {
-    SmmMods m = {0};
-    CHECK(smm_sb_list_mods("all", 1, 1, &m) == 20);
-    CHECK(m.v[0].source == SMM_SRC_API && m.v[0].dll_name[0]);
-    SmmMods f = {0};
-    CHECK(smm_sb_list_mods("featured", 1, 1, &f) == 4);
-    SmmMods p2 = {0};
-    CHECK(smm_sb_list_mods("all", 2, 1, &p2) == 0);
-    CHECK(smm_sb_register_game("gorillatag") == 1);
-    char code[64], tok[64], user[64];
-    CHECK(smm_sb_login_code(code, sizeof code));
-    CHECK(!smm_sb_poll_login(code, tok, sizeof tok));
-    CHECK(smm_sb_validate_token("x", user, sizeof user) && !strcmp(user, "sevvy"));
-    char url[600];
-    CHECK(smm_mod_download_url(&m.v[0], url, sizeof url));
-    CHECK(strstr(url, "/releases/latest/download/") != NULL);
-    CHECK(smm_http_url_exists("https://example.com/x.dll"));
     CHECK(smm_update_latest_version() == 2);
-    smm_mods_free(&m);
-    smm_mods_free(&f);
-    smm_mods_free(&p2);
 }
 
 static void test_install(void)
@@ -340,19 +321,6 @@ static void test_install(void)
     CHECK(smm_os_is_dir(trash));
     smm_mod_version_get("Quinn-GorillaHats", v, sizeof v);
     CHECK_STR(v, "");
-    SmmMods sb = {0};
-    smm_sb_list_mods("all", 1, 1, &sb);
-    CHECK(smm_mod_install(&sb.v[0], NULL) == 0);
-    SmmInstalledList l = {0};
-    smm_installed_scan(&l);
-    int found = 0;
-    for (int i = 0; i < l.n; i++)
-        if (!strcmp(l.v[i].name, "BepInExPack_GorillaTag")) found = 1;
-    CHECK(l.n == 13);
-    (void)found;
-    CHECK(smm_mod_uninstall(l.v[0].name) == 0);
-    smm_installed_free(&l);
-    smm_mods_free(&sb);
     smm_mods_free(&all);
 }
 
@@ -376,19 +344,18 @@ static void test_monkeforge(const char *work)
 
     CHECK(smm_mf_supported());
     CHECK(!smm_mf_active());
-    smm_mf_set_active(1);
+    smm_map_del(&smm_settings.thunderstore_communities, "Gorilla Tag");
     CHECK(smm_mf_active());
     smm_state_save();
     smm_state_load();
     CHECK(smm_mf_active());
-    smm_mf_set_active(0);
+    smm_map_set(&smm_settings.thunderstore_communities, "Gorilla Tag", "gorilla-tag");
     CHECK(!smm_mf_active());
     char saved_path[SMM_PATH], saved_name[128];
     smm_copy(saved_path, sizeof saved_path, smm_settings.game_path);
     smm_copy(saved_name, sizeof saved_name, smm_settings.game_name);
     smm_settings.game_path[0] = 0;
     smm_copy(smm_settings.game_name, sizeof smm_settings.game_name, "Some Other Game");
-    smm_mf_set_active(1);
     CHECK(!smm_mf_supported() && !smm_mf_active());
     smm_copy(smm_settings.game_path, sizeof smm_settings.game_path, saved_path);
     smm_copy(smm_settings.game_name, sizeof smm_settings.game_name, saved_name);
@@ -661,11 +628,230 @@ static void test_melon(const char *work)
     smm_mods_install_dir(dmod, sizeof dmod);
     CHECK(smm_ends_with(dmod, "Mods"));
     SmmPackRoot roots[8];
-    CHECK(smm_pack_roots(roots, 8) == 4);
+    CHECK(smm_pack_roots(roots, 8) == 5);
     smm_map_del(&smm_settings.loader_overrides, smm_settings.game_name);
     CHECK(smm_detect_loader() == SMM_LOADER_BEPINEX);
     smm_os_remove_tree(ud);
     (void)work;
+}
+
+static void put_file(const char *dir, const char *rel, const char *text)
+{
+    char p[SMM_PATH], d[SMM_PATH];
+    smm_join(p, sizeof p, dir, rel);
+    smm_dirname(p, d, sizeof d);
+    smm_os_mkdir_p(d);
+    smm_file_write(p, text, strlen(text));
+}
+
+static int game_has(const char *rel)
+{
+    char game[SMM_PATH], p[SMM_PATH];
+    smm_game_dir(game, sizeof game);
+    smm_join(p, sizeof p, game, rel);
+    return smm_os_is_file(p);
+}
+
+static void test_melon_routing(const char *work)
+{
+    smm_map_set(&smm_settings.loader_overrides, smm_settings.game_name, "MelonLoader");
+    char game[SMM_PATH], stage[SMM_PATH];
+    smm_game_dir(game, sizeof game);
+    smm_join(stage, sizeof stage, work, "melonpkg");
+    smm_os_remove_tree(stage);
+    put_file(stage, "Mods/Main.dll", "a");
+    put_file(stage, "loose.dll", "b");
+    put_file(stage, "Plugins/Plug.dll", "c");
+    put_file(stage, "UserLibs/Lib.dll", "d");
+    put_file(stage, "UserData/keep.cfg", "new");
+    put_file(stage, "manifest.json", "{}");
+    put_file(game, "UserData/keep.cfg", "old");
+    CHECK(smm_melon_place(stage, "Pack") == 0);
+    CHECK(game_has("Mods/Main.dll") && game_has("Mods/loose.dll") && game_has("Plugins/Plug.dll") && game_has("UserLibs/Lib.dll"));
+    CHECK(!game_has("Mods/manifest.json") && !game_has("Mods/Plug.dll"));
+    char cfg[SMM_PATH];
+    smm_join(cfg, sizeof cfg, game, "UserData/keep.cfg");
+    CHECK(smm_os_size(cfg) == 3);
+    int on = 0, off = 0;
+    CHECK(smm_melon_tracked("Pack", &on, &off) && on == 4 && off == 0);
+    SmmInstalledList l = {0};
+    smm_installed_scan(&l);
+    int packs = 0;
+    for (int i = 0; i < l.n; i++) packs += !strcmp(l.v[i].name, "Pack");
+    CHECK(packs == 1);
+    smm_installed_free(&l);
+    CHECK(smm_mod_disable("Pack") == 0);
+    CHECK(game_has("Plugins/Plug.dll.disabled") && !game_has("Plugins/Plug.dll"));
+    CHECK(smm_mod_enable("Pack") == 0 && game_has("Plugins/Plug.dll"));
+    CHECK(smm_mod_uninstall("Pack") == 0);
+    CHECK(!game_has("Plugins/Plug.dll") && !game_has("UserLibs/Lib.dll") && !game_has("Mods/Main.dll") && game_has("UserData/keep.cfg"));
+    CHECK(!smm_melon_tracked("Pack", &on, &off));
+    smm_map_del(&smm_settings.loader_overrides, smm_settings.game_name);
+}
+
+static void switch_game(const char *name, const char *path)
+{
+    smm_copy(smm_settings.game_name, sizeof smm_settings.game_name, name);
+    smm_copy(smm_settings.game_path, sizeof smm_settings.game_path, path);
+}
+
+static void test_sources(void)
+{
+    char name[128], path[SMM_PATH];
+    smm_copy(name, sizeof name, smm_settings.game_name);
+    smm_copy(path, sizeof path, smm_settings.game_path);
+    smm_map_del(&smm_settings.thunderstore_communities, "Gorilla Tag");
+    CHECK(smm_game_source() == SMM_SRC_MONKEFORGE);
+    smm_map_set(&smm_settings.thunderstore_communities, "Gorilla Tag", "gorilla-tag");
+    CHECK(smm_game_source() == SMM_SRC_THUNDERSTORE);
+    switch_game("Some Game", "");
+    CHECK(smm_game_source() == SMM_SRC_NONE);
+    switch_game("Lethal Company", "");
+    CHECK(smm_game_source() == SMM_SRC_THUNDERSTORE);
+    CHECK_STR(smm_game_community(), "lethal-company");
+    switch_game("Geometry Dash", "/nowhere/GeometryDash.exe");
+    CHECK(smm_game_source() == SMM_SRC_GEODE);
+    switch_game("Windowkill", "");
+    CHECK(smm_game_source() == SMM_SRC_NONE);
+    switch_game(name, path);
+}
+
+static const SmmMod *mod_by_id(const SmmMods *m, const char *id)
+{
+    for (int i = 0; i < m->n; i++)
+        if (!strcmp(m->v[i].dll_name, id)) return &m->v[i];
+    return NULL;
+}
+
+static void test_geode(void)
+{
+    CHECK(smm_geode_satisfies("1.21.1", ">=1.20.0") && !smm_geode_satisfies("1.0.0", ">=1.20.0"));
+    CHECK(smm_geode_satisfies("v2.0.0", "=2.0.0") && !smm_geode_satisfies("2.0.0-beta.1", ">=2.0.0"));
+    CHECK(smm_geode_safe_id("hjfod.betteredit") && !smm_geode_safe_id("../x") && !smm_geode_safe_id(".x") && !smm_geode_safe_id("a/b"));
+    SmmMods bad = {0};
+    CHECK(smm_geode_parse_list("{\"payload\":1}", 13, &bad, NULL) == -1);
+
+    char name[128], path[SMM_PATH];
+    smm_copy(name, sizeof name, smm_settings.game_name);
+    smm_copy(path, sizeof path, smm_settings.game_path);
+    const char *exe = smm_map_get(&smm_settings.known_game_paths, "Geometry Dash");
+    CHECK(exe != NULL);
+    if (!exe) return;
+    switch_game("Geometry Dash", exe);
+    CHECK(smm_detect_loader() == SMM_LOADER_GEODE);
+    char game[SMM_PATH], dir[SMM_PATH];
+    smm_game_dir(game, sizeof game);
+    CHECK(smm_mods_install_dir(dir, sizeof dir) && smm_ends_with(dir, "mods"));
+
+    SmmMods all = {0};
+    CHECK(smm_geode_list(&all) == 6);
+    const SmmMod *edit = mod_by_id(&all, "hjfod.betteredit"), *ids = mod_by_id(&all, "geode.node-ids");
+    CHECK(edit && ids && edit->source == SMM_SRC_GEODE);
+    SmmInstalledList l = {0};
+    smm_installed_scan(&l);
+    CHECK(l.n == 2);
+    smm_installed_free(&l);
+
+    CHECK(edit && smm_mod_install(edit, NULL) == 0);
+    CHECK(game_has("geode/mods/hjfod.betteredit.geode") && game_has("geode/mods/geode.custom-keybinds.geode"));
+    CHECK(edit && smm_mod_is_installed(edit, NULL));
+    char v[48];
+    smm_mod_version_get("hjfod.betteredit", v, sizeof v);
+    CHECK_STR(v, "6.11.0");
+    SmmStrs deps = {0};
+    CHECK(ids && smm_dependents_installed(ids, &all, NULL, &deps) == 2);
+    smm_strs_free(&deps);
+    CHECK(smm_mod_disable("hjfod.betteredit") == 0 && game_has("geode/mods/hjfod.betteredit.geode.disabled"));
+    CHECK(edit && smm_mod_is_disabled(edit));
+    CHECK(smm_mod_enable("hjfod.betteredit") == 0);
+    CHECK(smm_mod_uninstall("hjfod.betteredit") == 0 && !game_has("geode/mods/hjfod.betteredit.geode"));
+
+    SmmMod broken;
+    memset(&broken, 0, sizeof broken);
+    broken.source = SMM_SRC_GEODE;
+    smm_copy(broken.name, sizeof broken.name, "Broken");
+    smm_copy(broken.dll_name, sizeof broken.dll_name, "bad.hash");
+    smm_copy(broken.download_url, sizeof broken.download_url, "https://api.geode-sdk.org/v1/mods/bad.hash/versions/1.0.0/download");
+    CHECK(smm_mod_install(&broken, NULL) != 0);
+    CHECK(!game_has("geode/mods/bad.hash.geode"));
+
+    CHECK(smm_loader_install(SMM_LOADER_GEODE, game, NULL) == 0);
+    CHECK(game_has("XInput1_4.dll") && game_has("Geode.dll") && game_has("GeodeUpdater.exe"));
+    CHECK(!game_has("Geode.pdb") && !game_has("Geode.lib"));
+    CHECK(smm_loader_installed(SMM_LOADER_GEODE, game));
+    smm_mods_free(&all);
+    switch_game(name, path);
+}
+
+static void test_godot(const char *work)
+{
+    char name[128], path[SMM_PATH], game[SMM_PATH], exe[SMM_PATH], local[SMM_PATH];
+    smm_copy(name, sizeof name, smm_settings.game_name);
+    smm_copy(path, sizeof path, smm_settings.game_path);
+    smm_join(game, sizeof game, work, "brotato");
+    smm_os_remove_tree(game);
+    put_file(game, "Brotato.x86_64", "elf");
+    smm_join(exe, sizeof exe, game, "Brotato.x86_64");
+    CHECK(smm_preset_for_exe(exe) == smm_preset_find("Brotato"));
+    switch_game("Brotato", exe);
+    CHECK(smm_detect_loader() == SMM_LOADER_GODOT);
+    CHECK(smm_loader_installed(SMM_LOADER_GODOT, game));
+
+    SmmMods all = {0};
+    smm_ts_list_packages("brotato", &all);
+    const SmmMod *hats = NULL;
+    for (int i = 0; i < all.n; i++)
+        if (!strcmp(all.v[i].name, "GorillaHats")) hats = &all.v[i];
+    CHECK(hats != NULL);
+    if (hats) {
+        CHECK(smm_mod_install(hats, NULL) == 0);
+        CHECK(game_has("mods/Quinn-GorillaHats.zip"));
+        CHECK(smm_mod_is_installed(hats, NULL));
+        CHECK(smm_mod_disable("Quinn-GorillaHats") == 0 && game_has("mods/Quinn-GorillaHats.zip.disabled"));
+        CHECK(smm_mod_is_disabled(hats) && !smm_mod_is_installed(hats, NULL));
+        CHECK(smm_mod_enable("Quinn-GorillaHats") == 0);
+        SmmInstalledList l = {0};
+        smm_installed_scan(&l);
+        CHECK(l.n == 1);
+        CHECK(l.n == 1 && !strcmp(l.v[0].name, "Quinn-GorillaHats"));
+        smm_installed_free(&l);
+        CHECK(smm_mod_uninstall("Quinn-GorillaHats") == 0 && !game_has("mods/Quinn-GorillaHats.zip"));
+    }
+    smm_join(local, sizeof local, work, "Plain.zip");
+    SmmZipWriter w;
+    CHECK(smm_zipw_open(&w, local) == 0);
+    CHECK(smm_zipw_add_mem(&w, "readme.txt", "hi", 2) == 0);
+    CHECK(smm_zipw_close(&w) == 0);
+    CHECK(smm_mod_install_local(local) != 0 && !game_has("mods/Plain.zip"));
+    CHECK(smm_zipw_open(&w, local) == 0);
+    CHECK(smm_zipw_add_mem(&w, "mods-unpacked/Me-Plain/manifest.json", "{}", 2) == 0);
+    CHECK(smm_zipw_close(&w) == 0);
+    CHECK(smm_mod_install_local(local) == 0 && game_has("mods/Plain.zip"));
+    smm_mods_free(&all);
+    switch_game(name, path);
+}
+
+static void test_cache(void)
+{
+    const char *url = "https://thunderstore.io/c/cachetest/api/v1/package/";
+    const char *other = "https://thunderstore.io/c/never/api/v1/package/";
+    SmmBuf a = {0}, b = {0};
+    CHECK(smm_cache_fetch(url, 600, &a) == 200 && a.n > 0);
+    smm_os_setenv("SMM_DEMO_OFFLINE", "1");
+    CHECK(smm_cache_fetch(url, 600, &b) == 200 && b.n == a.n);
+    smm_buf_free(&b);
+    CHECK(smm_cache_fetch(url, 0, &b) == 200 && b.n == a.n);
+    smm_buf_free(&b);
+    smm_cache_expire();
+    CHECK(smm_cache_fetch(url, 600, &b) == 200 && b.n == a.n);
+    smm_buf_free(&b);
+    CHECK(smm_cache_fetch(other, 600, &b) < 0);
+    smm_buf_free(&b);
+    smm_cache_prune(-1, 0);
+    CHECK(smm_cache_fetch(url, 600, &b) < 0);
+    smm_buf_free(&b);
+    smm_os_setenv("SMM_DEMO_OFFLINE", "0");
+    smm_buf_free(&a);
 }
 
 static void test_logs(const char *work)
@@ -735,7 +921,7 @@ static void test_logs(const char *work)
 static void test_steam(void)
 {
     SmmSteamGames g = {0};
-    CHECK(smm_steam_list_installed(&g) == 13);
+    CHECK(smm_steam_list_installed(&g) == 14);
     CHECK_STR(g.v[0].name, "BONELAB");
     smm_steam_games_free(&g);
     char p[SMM_PATH];
@@ -749,7 +935,7 @@ static void test_steam(void)
     smm_copy(smm_settings.game_name, sizeof smm_settings.game_name, "ULTRAKILL");
     CHECK(smm_autodetect_game(p, sizeof p));
     smm_copy(smm_settings.game_name, sizeof smm_settings.game_name, "Gorilla Tag");
-    CHECK(smm_preset_count() == 7 && smm_preset_find("REPO")->steam_app_id == 3241660);
+    CHECK(smm_preset_count() == 20 && smm_preset_find("REPO")->steam_app_id == 3241660);
     CHECK(smm_current_preset()->steam_app_id == 1533390);
 }
 
@@ -1186,7 +1372,6 @@ static void test_edges(const char *work)
     smm_copy(saved_game, sizeof saved_game, smm_settings.game_path);
     smm_settings.game_path[0] = 0;
     smm_dc_set_string("k", "v");
-    smm_token_save("tok");
     SmmLoadouts l = {0};
     CHECK(smm_loadouts_save(&l) != 0);
     smm_mod_version_set("a", "1");
@@ -1209,7 +1394,8 @@ static void test_edges(const char *work)
     smm_copy(m.name, sizeof m.name, "Evil");
     smm_copy(m.dll_name, sizeof m.dll_name, "../../evil.dll");
     smm_copy(m.repo_url, sizeof m.repo_url, "https://example.com/evil");
-    m.source = SMM_SRC_API;
+    smm_copy(m.download_url, sizeof m.download_url, "https://example.com/evil.dll");
+    m.source = SMM_SRC_MONKEFORGE;
     CHECK(smm_mod_install(&m, NULL) == -1);
     CHECK(strstr(smm_error(), "invalid file name") != NULL);
 }
@@ -1666,13 +1852,18 @@ int main(int argc, char **argv)
     test_paths();
     test_installed();
     test_thunderstore();
-    test_sb();
+    test_version_check();
     test_install();
     test_monkeforge(work);
     test_install_local(work);
     test_loadouts();
     test_config();
     test_melon(work);
+    test_melon_routing(work);
+    test_sources();
+    test_geode();
+    test_godot(work);
+    test_cache();
     test_logs(work);
     test_steam();
     test_proton_options();

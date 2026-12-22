@@ -1,0 +1,18 @@
+{
+ "error": "",
+ "payload": {
+  "name": "BetterInfo",
+  "description": "BetterInfo for Geometry Dash",
+  "version": "4.3.1",
+  "download_link": "https://api.geode-sdk.org/v1/mods/cvolton.betterinfo/versions/4.3.1/download",
+  "hash": "85c402a21e462378e8da8bc0ebcf3fa992daca3f7c0e6f8a3c2c71a3daa43d26",
+  "dependencies": [
+   {
+    "mod_id": "geode.node-ids",
+    "version": ">=1.0.0",
+    "importance": "required",
+    "required": true
+   }
+  ]
+ }
+}

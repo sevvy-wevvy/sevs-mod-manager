@@ -1,0 +1,8 @@
+{
+ "error": "",
+ "payload": {
+  "version": "1.0.0",
+  "download_link": "https://api.geode-sdk.org/v1/mods/bad.hash/versions/1.0.0/download",
+  "hash": "0000000000000000000000000000000000000000000000000000000000000000"
+ }
+}

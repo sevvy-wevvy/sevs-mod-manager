@@ -1,0 +1,18 @@
+{
+ "error": "",
+ "payload": {
+  "name": "Custom Keybinds",
+  "description": "Custom Keybinds for Geometry Dash",
+  "version": "1.10.3",
+  "download_link": "https://api.geode-sdk.org/v1/mods/geode.custom-keybinds/versions/1.10.3/download",
+  "hash": "fdcb2348d99a0f0656ffd7e056445e2f1884d0a939a8ada0a8757fe7f5eedea6",
+  "dependencies": [
+   {
+    "mod_id": "geode.node-ids",
+    "version": ">=1.20.0",
+    "importance": "required",
+    "required": true
+   }
+  ]
+ }
+}
