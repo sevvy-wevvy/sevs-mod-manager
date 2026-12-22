@@ -156,7 +156,7 @@ void logs_game_state(int running)
         char t[200];
         snprintf(t, sizeof(t), "%s is running, watching its log file.", smm_settings.game_name);
         add_line(t);
-        const char *missing = smm_detect_loader() == SMM_LOADER_GODOT ? "Logs aren't available for Godot games" : "Couldn't figure out where this game's log file should be.";
+        const char *missing = smm_detect_loader() == SMM_LOADER_GODOT ? "Logs aren't available for Godot games" : "couldnt find this games log file";
         snprintf(t, sizeof(t), log_path[0] ? "Log path: %s" : missing, log_path);
         add_line(t);
     } else if (!running && was_running) {
@@ -266,7 +266,7 @@ void panel_logs(R r)
     if (shown == 0 && viewing_live && (godot || !was_running) && s->n == 0) {
         char t[300];
         snprintf(t, sizeof(t), "No game running right now, so there's nothing to show. Launch %s and this tab will start following its log live.", smm_settings.game_name);
-        if (godot) snprintf(t, sizeof(t), "Logs aren't available for Godot games.");
+        if (godot) snprintf(t, sizeof(t), "no logs for godot games, sorry");
         tx_wrap(rect(view.x, view.y, view.w, 60), t, 12, P.text, 2, NULL);
         return;
     }

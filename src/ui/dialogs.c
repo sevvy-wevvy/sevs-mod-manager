@@ -204,7 +204,7 @@ static void draw_whatsnew(Dlg *d)
     R c;
     dlg_frame("What's New", 420, 340, &c, 0);
     tx(c.x, c.y, "What's New in Sev's Mod Manager", 15, P.text, 1);
-    tx_wrap(rect(c.x, c.y + 32, c.w, c.h - 72), "4.0 is here. Gorilla Tag now uses MonkeForge by default. New games: BONEWORKS, Lethal Company, Valheim, Risk of Rain 2, PEAK, Content Warning, Muck and Subnautica. Geometry Dash mods through Geode, and Godot games like Brotato and Dome Keeper. Mod lists and icons are cached, so browsing is much faster. The old SB mod library has been removed.", 13, P.sub, 0, NULL);
+    tx_wrap(rect(c.x, c.y + 32, c.w, c.h - 72), "4.0! Gorilla Tag uses MonkeForge now, theres a bunch of new games (Geometry Dash too), browsing is way faster and the old SB library is gone.", 13, P.sub, 0, NULL);
     if (button_row(rect(c.x, c.y + c.h - 32, c.w, 32), "Nice", NULL, NULL, 0) || K.key == GOOME_K_ESC || K.key == GOOME_K_ENTER) finish(d, DR_OK);
 }
 

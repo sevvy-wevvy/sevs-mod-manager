@@ -137,7 +137,7 @@ Live game log, your last 10 sessions, search and filters<br>
 "Possible culprit" banner when a mod crashes your game<br><br>
 
 <b>Speed</b><br>
-Mod lists and icons are cached on disk so it opens fast and still works when a site is down. Press Refresh to grab a new list.<br><br>
+Mod lists and icons are cached on disk so it opens fast, even if a site is down. Press Refresh to grab a new list.<br><br>
 
 <b>Games</b><br>
 Finds your Steam games on every OS, Proton included, and switches between them in one click<br>
@@ -157,7 +157,7 @@ GDWeave gets installed next to <code>webfishing.exe</code> (a <code>GDWeave</cod
 Mods come from the <a href="https://thunderstore.io/c/webfishing/">WEBFISHING Thunderstore</a> and go in <code>GDWeave/mods/&lt;mod id&gt;</code>. It reads the mod id out of each mods own manifest.json, so the weird zip layouts work too.<br>
 Disabling a mod renames its manifest.json to manifest.json.disabled, GDWeave skips folders without one.<br>
 What got installed is saved in <code>Several Bees/settings/gdweave_mods.json</code> in the game folder. Configs a mod ships in <code>GDWeave/configs</code> are only copied if you dont have that file yet, so updates never reset your settings.<br>
-If two mods want the same folder (Lure and LureRefreshed both use <code>Sulayre.Lure</code>) it stops and tells you instead of overwriting one with the other.<br><br>
+If two mods want the same folder (Lure and LureRefreshed both use <code>Sulayre.Lure</code>) it just stops and tells you.<br><br>
 
 <b>Linux</b><br>
 The game only has a Windows build so it runs through Proton, and needs the launch option <code>WINEDLLOVERRIDES="winmm=n,b" %command%</code>. The app sets it for you like it does for unity games.<br>
@@ -175,8 +175,8 @@ To use a pack someone sent you, double click the <code>.smmpack</code>, drop it 
 On Linux you also still need the launch option above. The format is in <a href="docs/smmpack.md">docs/smmpack.md</a>.<br><br>
 
 <b>Safety</b><br>
-Thunderstore doesnt give out hashes, so every download has to be exactly the size Thunderstore lists, is capped at 256 MB, and every file in the zip gets its CRC checked.<br>
-The whole zip is refused if any path in it is absolute, has a drive letter or goes up with <code>..</code>, and it never writes outside the game folder. Nothing from a mod ever gets run by the manager.
+Thunderstore doesnt give out hashes, so i check the size matches and CRC check every file in the zip. 256 MB max.<br>
+Zips with sketchy paths (absolute, drive letters, <code>..</code>) get thrown out so nothing lands outside your game folder. Nothing from a mod ever gets run by the manager.
 </p>
 
 </details>

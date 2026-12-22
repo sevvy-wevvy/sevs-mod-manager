@@ -311,7 +311,7 @@ static int install_one(const char *id, const char *want, const char *gd, SmmStrs
         goto out;
     }
     if (smm_geode_read_mod(file, got_id, sizeof got_id, got_version, sizeof got_version, NULL) != 0 || smm_strcasecmp(got_id, id) != 0) {
-        smm_op_fail(p, "The download for %s isn't that mod, nothing was installed.", id);
+        smm_op_fail(p, "%s downloaded the wrong mod, nothing was installed.", id);
         goto out;
     }
     if (place(file, id) != 0) {

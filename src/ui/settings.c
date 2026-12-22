@@ -238,7 +238,7 @@ static void sec_game(void)
     if (button(&bx, "Change Game", 1, 0)) change_game();
     char t[80];
     if (kind == SMM_LOADER_GODOT) {
-        tx(bx, Y + 8, "Mod loader is built into the game", 13, P.sub, 0);
+        tx(bx, Y + 8, "this game has its own mod loader", 13, P.sub, 0);
         bx += tx_w("Mod loader is built into the game", 13, 0) + 12;
     } else {
         snprintf(t, sizeof(t), "Install %s", smm_loader_name(kind));
