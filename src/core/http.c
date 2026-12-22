@@ -52,6 +52,8 @@ static int parse_status(SmmBuf *b)
     return code;
 }
 
+static SMM_TLS int curl_exit;
+
 static int run_curl(const char *const *argv, SmmBuf *out)
 {
     SmmBuf tmp = {0};
@@ -60,6 +62,7 @@ static int run_curl(const char *const *argv, SmmBuf *out)
         smm_buf_free(&tmp);
         return curl_missing();
     }
+    curl_exit = exit_code;
     if (exit_code != 0) {
         smm_buf_free(&tmp);
         smm_set_error("Network request failed (curl exit %d)", exit_code);
@@ -77,7 +80,7 @@ static int run_curl(const char *const *argv, SmmBuf *out)
 int smm_http_get(const char *url, SmmBuf *out)
 {
     int handled = 0;
-    int r = smm_demo_http(url, NULL, out, &handled);
+    int r = smm_demo_http(url, out, &handled);
     if (handled) return r;
     if (bad_url(url)) return -1;
     const char *argv[18];
@@ -85,6 +88,8 @@ int smm_http_get(const char *url, SmmBuf *out)
     argv[n++] = "curl";
     argv[n++] = revoke_flag();
     argv[n++] = "-sSL";
+    int packed = n;
+    argv[n++] = "--compressed";
     argv[n++] = "--max-time";
     argv[n++] = "120";
     argv[n++] = "-A";
@@ -97,50 +102,13 @@ int smm_http_get(const char *url, SmmBuf *out)
     argv[n++] = "\n%{http_code}";
     argv[n++] = url;
     argv[n] = NULL;
-    return run_curl(argv, out);
-}
-
-int smm_http_post_form(const char *url, const SmmMap *fields, SmmBuf *out)
-{
-    SmmBuf body = {0};
-    for (int i = 0; i < fields->n; i++) {
-        char k[512], v[1024];
-        smm_url_escape(fields->k[i], k, sizeof k);
-        smm_url_escape(fields->v[i], v, sizeof v);
-        smm_buf_printf(&body, "%s%s=%s", i ? "&" : "", k, v);
-    }
-    smm_bufs_cstr(&body);
-    int handled = 0;
-    int r = smm_demo_http(url, body.p, out, &handled);
-    if (handled) {
-        smm_buf_free(&body);
-        return r;
-    }
-    if (bad_url(url)) {
-        smm_buf_free(&body);
-        return -1;
-    }
-        const char *argv[] = {"curl", revoke_flag(), "-sSL", "--max-time", "15", "-A", SMM_USER_AGENT, "-X", "POST", "--data", body.p,
-                          "-w", "\n%{http_code}", url, NULL};
+    curl_exit = 0;
     r = run_curl(argv, out);
-    smm_buf_free(&body);
+    if (r < 0 && curl_exit == 2) {
+        memmove(&argv[packed], &argv[packed + 1], (size_t)(n - packed) * sizeof argv[0]);
+        r = run_curl(argv, out);
+    }
     return r;
-}
-
-int smm_http_url_exists(const char *url)
-{
-    if (!url || !*url) return 1;
-    int handled = 0;
-    SmmBuf junk = {0};
-    int r = smm_demo_http(url, NULL, &junk, &handled);
-    smm_buf_free(&junk);
-    if (handled) return r != 404;
-    if (bad_url(url)) return 0;
-        const char *argv[] = {"curl", revoke_flag(), "-sL", "--max-time", "15", "-A", SMM_USER_AGENT, "-r", "0-0", "-o", "-", "-w", "\n%{http_code}", url, NULL};
-    SmmBuf b = {0};
-    int code = run_curl(argv, &b);
-    smm_buf_free(&b);
-    return code != 404;
 }
 
 static long long content_length(const char *url)

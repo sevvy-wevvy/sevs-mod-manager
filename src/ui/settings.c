@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "app.h"
+#include "../core/internal.h"
 
 static Scroll scroll;
 static double Y, X, W;
@@ -21,7 +22,8 @@ static void sync_state(void)
     style_sel = smm_settings.layout;
     display_sel = smm_settings.game_picker_display;
     const char *ov = smm_map_get(&smm_settings.loader_overrides, smm_settings.game_name);
-    loader_sel = !ov ? 0 : strcasecmp(ov, "BepInEx") == 0 ? 1 : 2;
+    int forced = ov ? smm_loader_from_name(ov) : -1;
+    loader_sel = forced == SMM_LOADER_BEPINEX ? 1 : forced == SMM_LOADER_MELON ? 2 : forced == SMM_LOADER_GDWEAVE ? 3 : forced == SMM_LOADER_GODOT ? 4 : 0;
     use_ts = smm_map_get(&smm_settings.thunderstore_communities, smm_settings.game_name) != NULL;
     snprintf(pending_bg, sizeof(pending_bg), "%s", smm_settings.custom_background);
     snprintf(pending_ac, sizeof(pending_ac), "%s", smm_settings.custom_accent);
@@ -108,25 +110,10 @@ void settings_set_layout(int layout)
 static void change_game(void)
 {
     char path[SMM_PATH];
-    if (file_pick_open("Select Game Executable", "Executable", "exe", path, sizeof(path)) <= 0) return;
+    if (file_pick_open("Select Game Executable", "Executable", smm_os_is_windows() ? "exe" : "exe x86_64", path, sizeof(path)) <= 0) return;
+    const SmmPreset *p = smm_preset_for_exe(path);
     snprintf(smm_settings.game_path, sizeof(smm_settings.game_path), "%s", path);
-    snprintf(smm_settings.game_name, sizeof(smm_settings.game_name), "Custom");
-    char lower[SMM_PATH];
-    snprintf(lower, sizeof(lower), "%s", path);
-    for (char *p = lower; *p; p++)
-        if (*p >= 'A' && *p <= 'Z') *p += 32;
-    for (int i = 0; i < smm_preset_count(); i++) {
-        const SmmPreset *p = smm_preset_at(i);
-        if (strcmp(p->name, "Custom") == 0) continue;
-        int match = 0;
-        for (int k = 0; k < p->n_paths; k++)
-            if (strcasecmp(p->default_paths[k], path) == 0) match = 1;
-        if (!match && strstr(lower, p->slug)) match = 1;
-        if (match) {
-            snprintf(smm_settings.game_name, sizeof(smm_settings.game_name), "%s", p->name);
-            break;
-        }
-    }
+    snprintf(smm_settings.game_name, sizeof(smm_settings.game_name), "%s", p ? p->name : "Custom");
     smm_state_save();
     smm_ensure_sb_folder();
     smm_dc_load_settings();
@@ -144,11 +131,12 @@ static void set_override(int sel)
         snprintf(status, sizeof(status), "Loader override cleared, back to auto-detect.");
         return;
     }
-    int newk = sel == 1 ? SMM_LOADER_BEPINEX : SMM_LOADER_MELON;
-    int oldk = newk == SMM_LOADER_BEPINEX ? SMM_LOADER_MELON : SMM_LOADER_BEPINEX;
+    static const int kinds[] = {SMM_LOADER_BEPINEX, SMM_LOADER_MELON, SMM_LOADER_GDWEAVE, SMM_LOADER_GODOT};
+    int newk = kinds[sel - 1];
+    int oldk = newk == SMM_LOADER_BEPINEX ? SMM_LOADER_MELON : newk == SMM_LOADER_MELON ? SMM_LOADER_BEPINEX : -1;
     char dir[SMM_PATH];
     int has_dir = smm_game_dir(dir, sizeof(dir)) > 0;
-    if (has_dir && smm_loader_installed(oldk, dir)) {
+    if (oldk >= 0 && has_dir && smm_loader_installed(oldk, dir)) {
         force_kind = newk;
         char t[700];
         snprintf(t, sizeof(t),
@@ -237,20 +225,26 @@ static void sec_game(void)
         }
     }
     Y += 6;
-    if (!smm_is_gdweave_game()) {
+    const SmmPreset *preset = smm_game_preset();
+    if (smm_map_get(&smm_settings.loader_overrides, smm_settings.game_name) || (!(preset && preset->loader) && !smm_is_gdweave_game())) {
         tx(X + 14, Y, "Force mod loader (for unusual games):", 13, P.sub, 0);
         Y += 24;
-        static const char *const LO[3] = {"Auto-detect (default)", "BepInEx", "MelonLoader"};
-        if (w_dropdown("loaderdd", rect(X + 14, Y, 190, 34), LO, 3, &loader_sel, goome_radius(8))) set_override(loader_sel);
+        static const char *const LO[5] = {"Auto-detect (default)", "BepInEx", "MelonLoader", "GDWeave", "Godot Mod Loader"};
+        if (w_dropdown("loaderdd", rect(X + 14, Y, 190, 34), LO, 5, &loader_sel, goome_radius(8))) set_override(loader_sel);
         Y += 42;
     }
     double bx = X + 14;
     if (button(&bx, "Change Game", 1, 0)) change_game();
     char t[80];
-    snprintf(t, sizeof(t), "Install %s", smm_loader_name(kind));
-    if (button(&bx, t, has_dir && !ok, 0)) smm_queue_install_loader(kind);
-    snprintf(t, sizeof(t), "Update %s", smm_loader_name(kind));
-    if (button(&bx, t, has_dir && ok, 0)) smm_queue_install_loader(kind);
+    if (kind == SMM_LOADER_GODOT) {
+        tx(bx, Y + 8, "Mod loader is built into the game", 13, P.sub, 0);
+        bx += tx_w("Mod loader is built into the game", 13, 0) + 12;
+    } else {
+        snprintf(t, sizeof(t), "Install %s", smm_loader_name(kind));
+        if (button(&bx, t, has_dir && !ok, 0)) smm_queue_install_loader(kind);
+        snprintf(t, sizeof(t), "Update %s", smm_loader_name(kind));
+        if (button(&bx, t, has_dir && ok, 0)) smm_queue_install_loader(kind);
+    }
     if (button(&bx, "Open Game Folder", has_dir, 1) && has_dir) smm_open_path(dir);
     if (ps >= SMM_PROTON_UNKNOWN && button(&bx, "Configure to Proton", !proton_busy(), 0)) proton_configure_now();
     Y += 42;
@@ -325,39 +319,50 @@ static void sec_manage(void)
     
 }
 
+static void set_thunderstore(int on)
+{
+    const char *game = smm_settings.game_name;
+    use_ts = on;
+    smm_strs_remove(&smm_settings.manual_only_games, game);
+    if (!on) {
+        smm_map_del(&smm_settings.thunderstore_communities, game);
+        smm_state_save();
+        snprintf(status, sizeof(status), "Thunderstore turned off for %s.", game);
+        return;
+    }
+    char guess[96] = "";
+    if (smm_ts_guess_community(game, guess, sizeof(guess)) < 0 || !guess[0]) snprintf(guess, sizeof(guess), "%s", smm_mf_supported() ? "gorilla-tag" : "");
+    if (guess[0]) {
+        smm_map_set(&smm_settings.thunderstore_communities, game, guess);
+        smm_state_save();
+        snprintf(status, sizeof(status), "Using Thunderstore community \"%s\".", guess);
+    } else {
+        snprintf(status, sizeof(status), "Couldn't guess a community for this game, pick one.");
+        dlg_community_open();
+    }
+}
+
 static void sec_source(void)
 {
     double bx = X + 14;
     head("Mod Source");
-    int nts = use_ts;
-    if (w_check(X + 14, Y, "Use Thunderstore for this game", &nts)) {
-        use_ts = nts;
-        if (!nts) {
-            smm_map_del(&smm_settings.thunderstore_communities, smm_settings.game_name);
-            smm_state_save();
-            snprintf(status, sizeof(status), "%s now uses Sev's Mod Manager's own mod list.", smm_settings.game_name);
-        } else {
-            char guess[96];
-            if (smm_ts_guess_community(smm_settings.game_name, guess, sizeof(guess)) >= 0 && guess[0]) {
-                smm_map_set(&smm_settings.thunderstore_communities, smm_settings.game_name, guess);
-                smm_state_save();
-                snprintf(status, sizeof(status), "Using Thunderstore community \"%s\".", guess);
-            } else {
-                snprintf(status, sizeof(status), "Couldn't guess a community for this game, pick one.");
-                dlg_community_open();
-            }
-        }
+    const SmmPreset *preset = smm_game_preset();
+    int mf = smm_mf_supported();
+    if (mf || !preset) {
+        use_ts = smm_map_get(&smm_settings.thunderstore_communities, smm_settings.game_name) != NULL;
+        int nts = use_ts;
+        if (w_check(X + 14, Y, mf ? "Use Thunderstore instead of MonkeForge" : "Use Thunderstore for this game", &nts)) set_thunderstore(nts);
+        Y += 30;
     }
-    Y += 30;
-    const char *comm = smm_map_get(&smm_settings.thunderstore_communities, smm_settings.game_name);
+    int source = smm_game_source();
     char cl[200];
-    if (comm) snprintf(cl, sizeof(cl), "Community: %s", comm);
-    else snprintf(cl, sizeof(cl), "Uses Sev's Mod Manager's own mod list.");
+    if (source == SMM_SRC_THUNDERSTORE) snprintf(cl, sizeof(cl), "Community: %s", smm_game_community());
+    else if (source == SMM_SRC_MONKEFORGE) snprintf(cl, sizeof(cl), "Mods come from MonkeForge.");
+    else if (source == SMM_SRC_GEODE) snprintf(cl, sizeof(cl), "Mods come from the Geode index.");
+    else snprintf(cl, sizeof(cl), "No mod library, use Install External Mod.");
     label(cl, P.sub);
-    if (comm && button(&bx, "Change Community...", 1, 0)) dlg_community_open();
+    if (source == SMM_SRC_THUNDERSTORE && (mf || !preset) && button(&bx, "Change Community...", 1, 0)) dlg_community_open();
     Y += 40;
-
-    
 }
 
 static void sec_theme(void)

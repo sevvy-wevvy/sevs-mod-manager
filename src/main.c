@@ -24,19 +24,25 @@ static void check_update(void *p)
 void app_drop(const char *path)
 {
     size_t n = strlen(path);
-    if (n > 4 && strcasecmp(path + n - 4, ".dll") == 0) {
-        if (!app_has_game()) {
-            app_status("No game selected, can't install.");
-            return;
-        }
-        if (smm_mod_install_local(path) >= 0) {
-            app_status("Installed dropped %s.", "dll file");
-            app_refresh_installed();
-        } else {
-            app_status("%s", smm_error());
-        }
-    } else if (n > 8 && strcasecmp(path + n - 8, ".smmpack") == 0) {
+    if (n > 8 && strcasecmp(path + n - 8, ".smmpack") == 0) {
         modpacks_import_path(path);
+        return;
+    }
+    int loader = app_has_game() ? smm_detect_loader() : SMM_LOADER_BEPINEX;
+    const char *ext = smm_mod_ext(loader);
+    size_t l = strlen(ext);
+    int fits = n > l && strcasecmp(path + n - l, ext) == 0;
+    if (loader == SMM_LOADER_GDWEAVE) fits = fits || (n > 4 && strcasecmp(path + n - 4, ".zip") == 0);
+    if (!fits) return;
+    if (!app_has_game()) {
+        app_status("No game selected, can't install.");
+        return;
+    }
+    if (smm_mod_install_local(path) >= 0) {
+        app_status("Installed dropped %s file.", ext + 1);
+        app_refresh_installed();
+    } else {
+        app_status("%s", smm_error());
     }
 }
 
@@ -47,6 +53,7 @@ void app_startup(const char *pack_path, int skip_picker)
     if (!demo && app_has_game()) {
         if (!smm_os_is_file(smm_settings.game_path)) smm_settings.game_path[0] = 0;
     }
+    if (!demo) smm_cache_prune(7 * 24 * 3600, 512LL * 1024 * 1024);
     theme_refresh();
     if (!app_has_game()) dlg_game_picker_open();
     if (smm_settings.app_version_seen > 0 && smm_settings.app_version_seen < SMM_VERSION) dlg_whatsnew_open();
@@ -73,6 +80,10 @@ static int launch_option_cli(const char *arg)
         return 1;
     }
     int kind = smm_detect_loader();
+    if (kind == SMM_LOADER_GODOT) {
+        printf("%s loads mods by itself, no launch option needed\n", smm_settings.game_name);
+        return 0;
+    }
     char hint[160];
     smm_launch_option_hint(kind, hint, sizeof hint);
     if (print) {

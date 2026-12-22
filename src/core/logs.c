@@ -3,12 +3,29 @@
 #include <stdlib.h>
 #include <time.h>
 
+static void newest_log(const char *dir, char *out, size_t n)
+{
+    SmmDirList l = {0};
+    int best = -1;
+    if (smm_os_list(dir, &l) == 0)
+        for (int i = 0; i < l.n; i++) {
+            if (l.v[i].is_dir || !smm_ends_with_nocase(l.v[i].name, ".log")) continue;
+            if (best < 0 || l.v[i].mtime > l.v[best].mtime || (l.v[i].mtime == l.v[best].mtime && strcmp(l.v[i].name, l.v[best].name) > 0)) best = i;
+        }
+    smm_join(out, n, dir, best >= 0 ? l.v[best].name : "geode.log");
+    smm_dirlist_free(&l);
+}
+
 int smm_log_path(char *out, size_t n)
 {
     char g[SMM_PATH], d[SMM_PATH];
     if (!smm_game_dir(g, sizeof g)) return 0;
     int loader = smm_detect_loader();
-    if (loader == SMM_LOADER_GDWEAVE) {
+    if (loader == SMM_LOADER_GODOT) return 0;
+    if (loader == SMM_LOADER_GEODE) {
+        smm_join3(d, sizeof d, g, "geode", "logs");
+        newest_log(d, out, n);
+    } else if (loader == SMM_LOADER_GDWEAVE) {
         smm_join(d, sizeof d, g, "GDWeave");
         smm_join(out, n, d, "GDWeave.log");
     } else if (loader == SMM_LOADER_MELON) {

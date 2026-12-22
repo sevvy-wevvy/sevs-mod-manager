@@ -215,7 +215,7 @@ void panel_config(R r)
     if (have_cur) tx_in(rect(title.x + 8, title.y + 4, title.w - 16, 26), cur.display_name, 16, P.text, 1, AL_LEFT);
     R host = rect(r.x + 12, r.y + 4, r.w - 24, r.h - 16);
     if (refs.n == 0) {
-        tx_wrap(rect(host.x + 4, host.y + 8, host.w - 8, 60), "No configs found, maybe try installing some mods and starting your game!", 13.3, P.sub, 0, NULL);
+        tx_wrap(rect(host.x + 4, host.y + 8, host.w - 8, 60), smm_detect_loader() == SMM_LOADER_GEODE || smm_detect_loader() == SMM_LOADER_GODOT ? "Mod settings for this game are changed in the game itself." : "No configs found, maybe try installing some mods and starting your game!", 13.3, P.sub, 0, NULL);
         return;
     }
     if (!have_cur) return;

@@ -81,17 +81,6 @@ static void detect_worker(void *p)
     Detect *d = p;
     d->result = DET_DONE;
     if (smm_map_get(&smm_settings.thunderstore_communities, d->name) || smm_strs_find(&smm_settings.manual_only_games, d->name, 0) >= 0) return;
-    char slug[64];
-    smm_derive_slug(d->name, slug, sizeof(slug));
-    int id = smm_sb_register_game(slug);
-    if (id > 0) {
-        SmmMods m;
-        memset(&m, 0, sizeof(m));
-        smm_sb_list_mods("all", 1, id, &m);
-        int n = m.n;
-        smm_mods_free(&m);
-        if (n > 0) return;
-    }
     char guess[96] = "";
     if (smm_ts_guess_community(d->name, guess, sizeof(guess)) >= 0 && guess[0]) {
         snprintf(d->community, sizeof(d->community), "%s", guess);
@@ -129,45 +118,30 @@ static void poll_detect(void)
     commit(det.path, det.name);
 }
 
+static int single_loader(const SmmPreset *p)
+{
+    return p && p->loader && (strcmp(p->loader, "Geode") == 0 || strcmp(p->loader, "Godot") == 0);
+}
+
 static void pick_preset(const SmmPreset *p)
 {
-    const char *found = NULL;
-    for (int k = 0; k < p->n_paths; k++)
-        if (file_ok(p->default_paths[k])) {
-            found = p->default_paths[k];
-            break;
-        }
-    char buf[SMM_PATH];
-    if (!found && p->steam_app_id > 0 && p->n_paths > 0) {
-        const char *base = strrchr(p->default_paths[0], '\\');
-        if (!base) base = strrchr(p->default_paths[0], '/');
-        base = base ? base + 1 : p->default_paths[0];
-        if (smm_steam_find_game_path(p->steam_app_id, base, buf, sizeof(buf)) > 0) found = buf;
-    }
-    const char *known = smm_map_get(&smm_settings.known_game_paths, p->name);
-    if (!found && known && file_ok(known)) found = known;
-    char picked[SMM_PATH];
-    if (!found) {
+    char found[SMM_PATH];
+    if (!smm_preset_locate(p, found, sizeof(found))) {
         char title[160];
         snprintf(title, sizeof(title), "Locate %s executable", p->name);
-        if (file_pick_open(title, "Executable", "exe", picked, sizeof(picked)) <= 0) return;
-        smm_map_set(&smm_settings.known_game_paths, p->name, picked);
-        found = picked;
+        const char *ext = p->native_exe && !smm_os_is_windows() ? "exe x86_64" : "exe";
+        if (file_pick_open(title, "Executable", ext, found, sizeof(found)) <= 0) return;
     }
-    if (strcmp(p->name, "Gorilla Tag") == 0) {
-        commit(found, p->name);
-        return;
-    }
-    if (strcmp(p->name, "ULTRAKILL") == 0 && p->default_community) {
-        if (!smm_map_get(&smm_settings.thunderstore_communities, p->name)) smm_map_set(&smm_settings.thunderstore_communities, p->name, p->default_community);
-        commit(found, p->name);
-        return;
-    }
-    begin_detect(found, p->name, p->default_community);
+    commit(found, p->name);
 }
 
 static void commit_custom_exe(const char *exe)
 {
+    const SmmPreset *p = smm_preset_for_exe(exe);
+    if (single_loader(p)) {
+        commit(exe, p->name);
+        return;
+    }
     char name[128];
     const char *b = strrchr(exe, '/');
     if (!b) b = strrchr(exe, '\\');
@@ -284,7 +258,7 @@ void draw_picker(Dlg *d)
     R cb = rect(view.x, y + 54, 380, 46);
     if (w_button_col(cb, "Custom Game...", col_lighten(P.alt, 20), col_lighten(P.alt, 34), P.text, goome_radius(10))) {
         char path[SMM_PATH];
-        if (file_pick_open("Select Game Executable", "Executable", "exe", path, sizeof(path)) > 0) commit_custom_exe(path);
+        if (file_pick_open("Select Game Executable", "Executable", smm_os_is_windows() ? "exe" : "exe x86_64", path, sizeof(path)) > 0) commit_custom_exe(path);
     }
     sc_end(&pscroll, view, total);
     K.blocked = saved;
@@ -376,6 +350,12 @@ void draw_steam(Dlg *d)
             smm_map_set(&smm_settings.steam_exe_paths, key, steam_pick_exe);
             smm_state_save();
             dlg_pop();
+            for (int i = 0; i < smm_preset_count(); i++) {
+                const SmmPreset *p = smm_preset_at(i);
+                if (p->steam_app_id != steam_pick_app) continue;
+                commit(steam_pick_exe, p->name);
+                return;
+            }
             commit_custom_exe(steam_pick_exe);
             return;
         }

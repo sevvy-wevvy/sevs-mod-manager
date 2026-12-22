@@ -19,16 +19,7 @@ int smm_mf_supported(void)
 
 int smm_mf_active(void)
 {
-    return smm_mf_supported() && smm_strs_find(&smm_settings.monkeforge_games, smm_settings.game_name, 0) >= 0;
-}
-
-void smm_mf_set_active(int on)
-{
-    if (on && smm_mf_supported()) {
-        if (smm_strs_find(&smm_settings.monkeforge_games, smm_settings.game_name, 0) < 0) smm_strs_add(&smm_settings.monkeforge_games, smm_settings.game_name);
-    } else {
-        smm_strs_remove(&smm_settings.monkeforge_games, smm_settings.game_name);
-    }
+    return smm_game_source() == SMM_SRC_MONKEFORGE;
 }
 
 static int has_loader(const SmmJson *mod, int loader)
@@ -92,7 +83,7 @@ int smm_mf_list(SmmMods *out)
         char url[256];
         smm_fmt(url, sizeof url, "%s/api/v1/mods?limit=%d&page=%d&sort=popular&loader=%s", MF_SITE, MF_PAGE_SIZE, page, loader_id(loader));
         SmmBuf b = {0};
-        int code = smm_http_get(url, &b);
+        int code = smm_cached_get(url, 600, &b);
         if (code < 200 || code >= 300) {
             smm_buf_free(&b);
             if (code >= 0) smm_set_error("MonkeForge answered with HTTP %d", code);
@@ -243,7 +234,9 @@ int smm_mf_install(const SmmMod *m, SmmProgress *p)
 int smm_mf_is_installed(const SmmMod *m)
 {
     char dir[SMM_PATH], p[SMM_PATH], fn[260];
+    int on, off;
     if (!smm_mods_install_dir(dir, sizeof dir)) return 0;
+    if (smm_detect_loader() == SMM_LOADER_MELON && smm_melon_tracked(m->dll_name, &on, &off)) return on > 0;
     smm_fmt(fn, sizeof fn, "%s.dll", m->dll_name);
     smm_join(p, sizeof p, dir, fn);
     if (smm_os_is_file(p)) return 1;
@@ -254,7 +247,9 @@ int smm_mf_is_installed(const SmmMod *m)
 int smm_mf_is_disabled(const SmmMod *m)
 {
     char dir[SMM_PATH], p[SMM_PATH], fn[270];
+    int on, off;
     if (!smm_mods_install_dir(dir, sizeof dir)) return 0;
+    if (smm_detect_loader() == SMM_LOADER_MELON && smm_melon_tracked(m->dll_name, &on, &off)) return !on && off > 0;
     smm_fmt(fn, sizeof fn, "%s.dll.disabled", m->dll_name);
     smm_join(p, sizeof p, dir, fn);
     if (smm_os_is_file(p)) return 1;

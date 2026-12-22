@@ -16,13 +16,26 @@ int smm_pack_roots(SmmPackRoot *out, int max)
         smm_join(out[0].abs_path, sizeof out[0].abs_path, game, "GDWeave");
         n = 1;
     } else if (loader == SMM_LOADER_MELON) {
-        const char *names[] = {"Mods", "UserData", "Plugins", "MelonLoader"};
-        for (int i = 0; i < 4 && n < max; i++) {
+        const char *names[] = {"Mods", "UserData", "Plugins", "UserLibs", "MelonLoader"};
+        for (int i = 0; i < 5 && n < max; i++) {
             smm_copy(out[n].name, sizeof out[n].name, names[i]);
             smm_fmt(out[n].prefix, sizeof out[n].prefix, "%s/", names[i]);
             smm_join(out[n].abs_path, sizeof out[n].abs_path, game, names[i]);
             n++;
         }
+    } else if (loader == SMM_LOADER_GEODE) {
+        const char *names[] = {"mods", "config"};
+        for (int i = 0; i < 2 && n < max; i++) {
+            smm_copy(out[n].name, sizeof out[n].name, names[i]);
+            smm_fmt(out[n].prefix, sizeof out[n].prefix, "geode/%s/", names[i]);
+            smm_join3(out[n].abs_path, sizeof out[n].abs_path, game, "geode", names[i]);
+            n++;
+        }
+    } else if (loader == SMM_LOADER_GODOT && max > 0) {
+        smm_copy(out[0].name, sizeof out[0].name, "mods");
+        smm_copy(out[0].prefix, sizeof out[0].prefix, "mods/");
+        smm_join(out[0].abs_path, sizeof out[0].abs_path, game, "mods");
+        n = 1;
     } else if (max > 0) {
         smm_copy(out[0].name, sizeof out[0].name, "BepInEx");
         smm_copy(out[0].prefix, sizeof out[0].prefix, "BepInEx/");
@@ -41,6 +54,11 @@ void smm_pack_default_roots(SmmStrs *out)
     } else if (loader == SMM_LOADER_MELON) {
         smm_strs_add(out, "Mods");
         smm_strs_add(out, "UserData");
+    } else if (loader == SMM_LOADER_GEODE) {
+        smm_strs_add(out, "mods");
+        smm_strs_add(out, "config");
+    } else if (loader == SMM_LOADER_GODOT) {
+        smm_strs_add(out, "mods");
     } else {
         smm_strs_add(out, "plugins");
         smm_strs_add(out, "config");
@@ -138,12 +156,13 @@ void smm_current_mod_names(SmmStrs *out)
     if (!smm_mods_install_dir(dir, sizeof dir) || !smm_os_is_dir(dir)) return;
     SmmDirList l = {0};
     if (smm_os_list(dir, &l) != 0) return;
+    const char *ext = smm_mod_ext(smm_detect_loader());
     for (int i = 0; i < l.n; i++) {
         if (!l.v[i].is_dir) {
-            if (!smm_ends_with_nocase(l.v[i].name, ".dll")) continue;
+            if (!smm_ends_with_nocase(l.v[i].name, ext)) continue;
             char s[SMM_PATH];
             smm_copy(s, sizeof s, l.v[i].name);
-            s[strlen(s) - 4] = 0;
+            s[strlen(s) - strlen(ext)] = 0;
             smm_strs_add(out, s);
         }
     }
@@ -196,6 +215,14 @@ static void remove_roots(void)
     }
     SmmPackRoot roots[8];
     int n = smm_pack_roots(roots, 8);
+    if (smm_detect_loader() == SMM_LOADER_GODOT) {
+        SmmStrs files = {0};
+        smm_os_walk_files(roots[0].abs_path, &files);
+        for (int i = 0; i < files.n; i++)
+            if (smm_ends_with_nocase(files.v[i], ".zip") || smm_ends_with_nocase(files.v[i], ".zip.disabled")) smm_os_remove(files.v[i]);
+        smm_strs_free(&files);
+        return;
+    }
     for (int i = 0; i < n; i++) smm_os_remove_tree(roots[i].abs_path);
 }
 

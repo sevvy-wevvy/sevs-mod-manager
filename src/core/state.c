@@ -5,33 +5,33 @@ SmmSettings smm_settings;
 
 static char g_root[SMM_PATH];
 
+#define STEAM(p) {"C:\\Program Files (x86)\\Steam\\steamapps\\common\\" p, "C:\\Program Files\\Steam\\steamapps\\common\\" p}, 2
+
 static const SmmPreset presets[] = {
     {"Gorilla Tag", "gorillatag",
      {"C:\\Program Files (x86)\\Steam\\steamapps\\common\\Gorilla Tag\\Gorilla Tag.exe",
       "C:\\Program Files\\Steam\\steamapps\\common\\Gorilla Tag\\Gorilla Tag.exe",
       "C:\\Program Files\\Oculus\\Software\\Software\\another-axiom-gorilla-tag\\Gorilla Tag.exe"},
-     3, NULL, 1533390},
-    {"ULTRAKILL", "ultrakill",
-     {"C:\\Program Files (x86)\\Steam\\steamapps\\common\\ULTRAKILL\\ULTRAKILL.exe",
-      "C:\\Program Files\\Steam\\steamapps\\common\\ULTRAKILL\\ULTRAKILL.exe"},
-     2, "ultrakill", 1229490},
-    {"REPO", "repo",
-     {"C:\\Program Files (x86)\\Steam\\steamapps\\common\\REPO\\REPO.exe",
-      "C:\\Program Files\\Steam\\steamapps\\common\\REPO\\REPO.exe"},
-     2, "repo", 3241660},
-    {"White Knuckle", "whiteknuckle",
-     {"C:\\Program Files (x86)\\Steam\\steamapps\\common\\White Knuckle\\White Knuckle.exe",
-      "C:\\Program Files\\Steam\\steamapps\\common\\White Knuckle\\White Knuckle.exe"},
-     2, "white-knuckle", 3195790},
-    {"BONELAB", "bonelab",
-     {"C:\\Program Files (x86)\\Steam\\steamapps\\common\\BONELAB\\BONELAB_Steam_Windows64.exe",
-      "C:\\Program Files\\Steam\\steamapps\\common\\BONELAB\\BONELAB_Steam_Windows64.exe"},
-     2, "bonelab", 1592190},
-    {"WEBFISHING", "webfishing",
-     {"C:\\Program Files (x86)\\Steam\\steamapps\\common\\WEBFISHING\\webfishing.exe",
-      "C:\\Program Files\\Steam\\steamapps\\common\\WEBFISHING\\webfishing.exe"},
-     2, "webfishing", 3146520},
-    {"Custom", "custom", {NULL}, 0, NULL, 0},
+     3, NULL, 1533390, NULL, NULL},
+    {"ULTRAKILL", "ultrakill", STEAM("ULTRAKILL\\ULTRAKILL.exe"), "ultrakill", 1229490, NULL, NULL},
+    {"REPO", "repo", STEAM("REPO\\REPO.exe"), "repo", 3241660, NULL, NULL},
+    {"White Knuckle", "whiteknuckle", STEAM("White Knuckle\\White Knuckle.exe"), "white-knuckle", 3195790, NULL, NULL},
+    {"BONELAB", "bonelab", STEAM("BONELAB\\BONELAB_Steam_Windows64.exe"), "bonelab", 1592190, NULL, NULL},
+    {"BONEWORKS", "boneworks", STEAM("BONEWORKS\\BONEWORKS\\BONEWORKS.exe"), "boneworks", 823500, "MelonLoader", NULL},
+    {"Lethal Company", "lethalcompany", STEAM("Lethal Company\\Lethal Company.exe"), "lethal-company", 1966720, NULL, NULL},
+    {"Valheim", "valheim", STEAM("Valheim\\valheim.exe"), "valheim", 892970, NULL, NULL},
+    {"Risk of Rain 2", "riskofrain2", STEAM("Risk of Rain 2\\Risk of Rain 2.exe"), "riskofrain2", 632360, NULL, NULL},
+    {"PEAK", "peak", STEAM("PEAK\\PEAK.exe"), "peak", 3527290, NULL, NULL},
+    {"Content Warning", "contentwarning", STEAM("Content Warning\\Content Warning.exe"), "content-warning", 2881650, NULL, NULL},
+    {"Muck", "muck", STEAM("Muck\\Muck.exe"), "muck", 1625450, NULL, NULL},
+    {"Subnautica", "subnautica", STEAM("Subnautica\\Subnautica.exe"), "subnautica", 264710, NULL, NULL},
+    {"Geometry Dash", "geometrydash", STEAM("Geometry Dash\\GeometryDash.exe"), NULL, 322170, "Geode", NULL},
+    {"WEBFISHING", "webfishing", STEAM("WEBFISHING\\webfishing.exe"), "webfishing", 3146520, "GDWeave", NULL},
+    {"Brotato", "brotato", STEAM("Brotato\\Brotato.exe"), "brotato", 1942280, "Godot", "Brotato.x86_64"},
+    {"Dome Keeper", "domekeeper", STEAM("Dome Keeper\\domekeeper.exe"), "dome-keeper", 1637320, "Godot", "domekeeper.x86_64"},
+    {"Windowkill", "windowkill", STEAM("Windowkill\\windowkill-vulkan.exe"), NULL, 2726450, "Godot", "windowkill-linux.x86_64"},
+    {"Endoparasitic", "endoparasitic", STEAM("Endoparasitic\\Endoparasitic.exe"), NULL, 2124780, "Godot", "Endoparasitic.x86_64"},
+    {"Custom", "custom", {NULL}, 0, NULL, 0, NULL, NULL},
 };
 
 int smm_preset_count(void)
@@ -55,6 +55,43 @@ const SmmPreset *smm_current_preset(void)
 {
     const SmmPreset *p = smm_preset_find(smm_settings.game_name);
     return p ? p : &presets[smm_preset_count() - 1];
+}
+
+const SmmPreset *smm_preset_for_exe(const char *path)
+{
+    const char *base = smm_basename(path);
+    if (!*base) return NULL;
+    for (int i = 0; i < smm_preset_count(); i++) {
+        const SmmPreset *p = &presets[i];
+        if (p->n_paths && smm_strcasecmp(base, smm_basename(p->default_paths[0])) == 0) return p;
+        if (p->native_exe && smm_strcasecmp(base, p->native_exe) == 0) return p;
+    }
+    return NULL;
+}
+
+const SmmPreset *smm_game_preset(void)
+{
+    const SmmPreset *p = smm_preset_find(smm_settings.game_name);
+    if (!p) p = smm_preset_for_exe(smm_settings.game_path);
+    return p ? p : smm_current_preset();
+}
+
+int smm_preset_locate(const SmmPreset *p, char *out, size_t n)
+{
+    if (!p->n_paths) return 0;
+    for (int i = 0; i < p->n_paths; i++)
+        if (smm_os_is_file(p->default_paths[i])) {
+            smm_copy(out, n, p->default_paths[i]);
+            return 1;
+        }
+    const char *known = smm_map_get(&smm_settings.known_game_paths, p->name);
+    if (known && smm_os_is_file(known)) {
+        smm_copy(out, n, known);
+        return 1;
+    }
+    if (p->steam_app_id <= 0) return 0;
+    if (smm_steam_find_game_path(p->steam_app_id, smm_basename(p->default_paths[0]), out, n)) return 1;
+    return p->native_exe && !smm_os_is_windows() && smm_steam_find_game_path(p->steam_app_id, p->native_exe, out, n);
 }
 
 void smm_derive_slug(const char *name, char *out, size_t n)
@@ -98,7 +135,6 @@ void smm_settings_free(SmmSettings *s)
     smm_map_free(&s->thunderstore_communities);
     smm_strs_free(&s->hidden_presets);
     smm_strs_free(&s->manual_only_games);
-    smm_strs_free(&s->monkeforge_games);
     smm_map_free(&s->steam_exe_paths);
     smm_map_free(&s->loader_overrides);
     smm_strs_free(&s->disable_starting_indicator);
@@ -187,7 +223,6 @@ void smm_state_load(void)
     load_map(&s->thunderstore_communities, smm_json_get(j, "ThunderstoreCommunities"));
     load_strs(&s->hidden_presets, smm_json_get(j, "HiddenPresets"));
     load_strs(&s->manual_only_games, smm_json_get(j, "ManualOnlyGames"));
-    load_strs(&s->monkeforge_games, smm_json_get(j, "MonkeForgeGames"));
     load_map(&s->steam_exe_paths, smm_json_get(j, "SteamExePaths"));
     load_map(&s->loader_overrides, smm_json_get(j, "LoaderOverrides"));
     load_strs(&s->disable_starting_indicator, smm_json_get(j, "DisableStartingIndicator"));
@@ -245,8 +280,6 @@ int smm_state_save(void)
     write_strs(&b, "HiddenPresets", &s->hidden_presets);
     smm_buf_append(&b, ",\n", 2);
     write_strs(&b, "ManualOnlyGames", &s->manual_only_games);
-    smm_buf_append(&b, ",\n", 2);
-    write_strs(&b, "MonkeForgeGames", &s->monkeforge_games);
     smm_buf_append(&b, ",\n", 2);
     write_map(&b, "SteamExePaths", &s->steam_exe_paths, 0);
     smm_buf_append(&b, ",\n", 2);
@@ -325,6 +358,12 @@ int smm_mods_install_dir(char *out, size_t n)
 {
     int kind = smm_detect_loader();
     if (kind == SMM_LOADER_GDWEAVE) return smm_gdweave_mods_dir(out, n);
+    if (kind == SMM_LOADER_GEODE || kind == SMM_LOADER_GODOT) {
+        char d[SMM_PATH];
+        if (!smm_game_dir(d, sizeof d)) return 0;
+        smm_join(out, n, d, smm_mods_folder_name(kind));
+        return 1;
+    }
     return kind == SMM_LOADER_MELON ? smm_melon_mods_dir(out, n) : smm_plugins_dir(out, n);
 }
 
@@ -470,50 +509,6 @@ void smm_dc_set_string(const char *key, const char *val)
 {
     smm_map_set(&g_cfg, key, val);
     flush_settings();
-}
-
-static int auth_path(char *out, size_t n)
-{
-    char d[SMM_PATH];
-    if (!sb_paths(d, NULL, sizeof d)) return 0;
-    smm_join(out, n, d, "auth.json");
-    return 1;
-}
-
-int smm_token_load(char *out, size_t n)
-{
-    char p[SMM_PATH];
-    if (!auth_path(p, sizeof p)) return 0;
-    SmmBuf b = {0};
-    if (smm_file_read(p, &b) != 0) return 0;
-    SmmJson *j = smm_json_parse(b.p, b.n);
-    smm_buf_free(&b);
-    const char *t = smm_json_str(j, "token", NULL);
-    int ok = t && *t;
-    if (ok) smm_copy(out, n, t);
-    smm_json_free(j);
-    return ok;
-}
-
-int smm_token_save(const char *token)
-{
-    char d[SMM_PATH], p[SMM_PATH];
-    if (!sb_paths(d, NULL, sizeof d)) return -1;
-    smm_os_mkdir_p(d);
-    auth_path(p, sizeof p);
-    SmmBuf b = {0};
-    smm_buf_append(&b, "{\"token\":", 9);
-    smm_json_escape(&b, token);
-    smm_buf_append(&b, "}", 1);
-    int rc = smm_file_write(p, b.p, b.n);
-    smm_buf_free(&b);
-    return rc;
-}
-
-void smm_token_delete(void)
-{
-    char p[SMM_PATH];
-    if (auth_path(p, sizeof p)) smm_os_remove(p);
 }
 
 static int modver_path(char *out, size_t n)

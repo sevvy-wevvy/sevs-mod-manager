@@ -4,6 +4,20 @@
 #include <string.h>
 #include "app.h"
 
+#if !defined(__APPLE__)
+static void patterns(const char *ext, const char *sep, char *out, size_t n)
+{
+    size_t k = 0;
+    out[0] = 0;
+    for (const char *p = ext; *p && k < n;) {
+        int l = (int)strcspn(p, " ");
+        k += (size_t)snprintf(out + k, n - k, "%s*.%.*s", k ? sep : "", l, p);
+        p += l;
+        while (*p == ' ') p++;
+    }
+}
+#endif
+
 #if defined(_WIN32)
 #include "../core/internal.h"
 
@@ -51,8 +65,10 @@ static int pick_windows(int save, const char *title, const char *desc, const cha
     ps_escape(&s, title);
     smm_buf_append(&s, "'; $d.Filter='", 14);
     ps_escape(&s, desc);
-    smm_buf_append(&s, "|*.", 3);
-    ps_escape(&s, ext);
+    smm_buf_append(&s, "|", 1);
+    char pat[200];
+    patterns(ext, ";", pat, sizeof pat);
+    ps_escape(&s, pat);
     smm_buf_append(&s, "'; ", 3);
     if (save && def) {
         smm_buf_append(&s, "$d.FileName='", 13);
@@ -129,10 +145,10 @@ static void script_text(char *out, size_t n, const char *s)
 
 static int pick(int save, const char *title, const char *desc, const char *ext, const char *def, char *out, size_t n)
 {
-    char cmd[4096];
 #if defined(_WIN32)
     return pick_windows(save, title, desc, ext, def, out, n);
 #elif defined(__APPLE__)
+    char cmd[4096];
     char t[300], d[600], script[1200], q[2400];
     script_text(t, sizeof t, title);
     script_text(d, sizeof d, def ? def : "file");
@@ -144,12 +160,14 @@ static int pick(int save, const char *title, const char *desc, const char *ext, 
     (void)ext;
     return capture(cmd, out, n);
 #else
+    char cmd[4096];
     char qt[600], qd[1200], qf[600], qe[200];
     shell_quote(qt, sizeof qt, title);
     shell_quote(qd, sizeof qd, def ? def : "");
     if (have("zenity")) {
-        char filter[400];
-        snprintf(filter, sizeof filter, "%s | *.%s", desc, ext);
+        char filter[400], pat[200];
+        patterns(ext, " ", pat, sizeof pat);
+        snprintf(filter, sizeof filter, "%s | %s", desc, pat);
         shell_quote(qf, sizeof qf, filter);
         char ft[1300] = "";
         if (def) snprintf(ft, sizeof ft, "--filename=%s", qd);
@@ -158,7 +176,7 @@ static int pick(int save, const char *title, const char *desc, const char *ext, 
     }
     if (have("kdialog")) {
         char pat[200];
-        snprintf(pat, sizeof pat, "*.%s", ext);
+        patterns(ext, " ", pat, sizeof pat);
         shell_quote(qe, sizeof qe, pat);
         snprintf(cmd, sizeof(cmd), "kdialog %s %s %s --title %s 2>/dev/null", save ? "--getsavefilename" : "--getopenfilename", def ? qd : "'.'", qe, qt);
         return capture(cmd, out, n);

@@ -1,214 +1,9 @@
 #include "internal.h"
 #include <stdlib.h>
 
-#define API_BASE "https://sevvy-wevvy.com/mods/sb/api.php"
-#define LINK_BASE "https://3gv.org/link/"
 #define VERSION_URL "https://raw.githubusercontent.com/sevvy-wevvy/sevs-mod-manager/refs/heads/main/ver.txt"
-
-static char g_token[512];
-
-void smm_sb_set_token(const char *token)
-{
-    smm_copy(g_token, sizeof g_token, token ? token : "");
-}
-
-const char *smm_sb_token(void)
-{
-    return g_token[0] ? g_token : NULL;
-}
-
-static void add_query(char *url, size_t n, const char *k, const char *v)
-{
-    char ek[256], ev[1024];
-    smm_url_escape(k, ek, sizeof ek);
-    smm_url_escape(v, ev, sizeof ev);
-    size_t l = strlen(url);
-    smm_fmt(url + l, n - l, "&%s=%s", ek, ev);
-}
-
-static int api_get(const char *action, const char *const *kv, int nkv, SmmBuf *out)
-{
-    char url[2048], ea[128];
-    smm_url_escape(action, ea, sizeof ea);
-    smm_fmt(url, sizeof url, "%s?action=%s", API_BASE, ea);
-    for (int i = 0; i + 1 < nkv * 2; i += 2) add_query(url, sizeof url, kv[i], kv[i + 1]);
-    if (g_token[0]) add_query(url, sizeof url, "token", g_token);
-    int code = smm_http_get(url, out);
-    return code >= 200 && code < 300 ? 0 : -1;
-}
-
-static int api_post(const char *action, SmmMap *fields, SmmBuf *out)
-{
-    smm_map_set(fields, "action", action);
-    if (g_token[0]) smm_map_set(fields, "token", g_token);
-    int code = smm_http_post_form(API_BASE, fields, out);
-    return code >= 200 && code < 300 ? 0 : -1;
-}
-
-static const SmmJson *sb_data(const SmmJson *j)
-{
-    const SmmJson *d = j && j->type == SMM_J_OBJ ? smm_json_get(j, "data") : NULL;
-    return d && (d->type == SMM_J_OBJ || d->type == SMM_J_ARR) ? d : j;
-}
-
-int smm_sb_register_game(const char *slug)
-{
-    const char *kv[] = {"slug", slug};
-    SmmBuf b = {0};
-    int id = 0;
-    if (api_get("register_game", kv, 1, &b) == 0) {
-        SmmJson *j = smm_json_parse(b.p, b.n);
-        id = (int)smm_json_num(sb_data(j), "id", 0);
-        smm_json_free(j);
-    }
-    smm_buf_free(&b);
-    return id;
-}
-
-int smm_sb_list_mods(const char *tab, int page, int game_id, SmmMods *out)
-{
-    char pg[16], gid[16];
-    smm_fmt(pg, sizeof pg, "%d", page);
-    smm_fmt(gid, sizeof gid, "%d", game_id);
-    const char *kv[6] = {"tab", tab, "page", pg, "game_id", gid};
-    SmmBuf b = {0};
-    if (api_get("list_mods", kv, game_id > 0 ? 3 : 2, &b) != 0) {
-        smm_buf_free(&b);
-        return -1;
-    }
-    SmmJson *j = smm_json_parse(b.p, b.n);
-    smm_buf_free(&b);
-    const SmmJson *root = sb_data(j);
-    const SmmJson *arr = root && root->type == SMM_J_ARR ? root : smm_json_get(root, "mods");
-    if (arr && arr->type == SMM_J_ARR) {
-        for (int i = 0; i < arr->n; i++) {
-            const SmmJson *o = &arr->kids[i];
-            if (o->type != SMM_J_OBJ) continue;
-            SmmMod m;
-            memset(&m, 0, sizeof m);
-            m.id = (int)smm_json_num(o, "id", 0);
-            smm_copy(m.name, sizeof m.name, smm_json_str(o, "name", ""));
-            smm_copy(m.dll_name, sizeof m.dll_name, smm_json_str(o, "dll_name", ""));
-            smm_copy(m.repo_url, sizeof m.repo_url, smm_json_str(o, "repo_url", ""));
-            smm_copy(m.description, sizeof m.description, smm_json_str(o, "description", ""));
-            smm_copy(m.author, sizeof m.author, smm_json_str(o, "author_username", ""));
-            m.upvotes = (int)smm_json_num(o, "upvotes", 0);
-            m.verified = (int)smm_json_num(o, "is_verified", 0) == 1;
-            m.featured = (int)smm_json_num(o, "is_featured", 0) == 1;
-            m.source = SMM_SRC_API;
-            smm_mods_add(out, &m);
-        }
-    }
-    smm_json_free(j);
-    return out->n;
-}
-
-int smm_sb_user_upvoted(int mod_id)
-{
-    if (!g_token[0]) return 0;
-    char id[16];
-    smm_fmt(id, sizeof id, "%d", mod_id);
-    const char *kv[] = {"mod_id", id};
-    SmmBuf b = {0};
-    int up = 0;
-    if (api_get("get_user_upvote", kv, 1, &b) == 0) {
-        SmmJson *j = smm_json_parse(b.p, b.n);
-        up = smm_json_bool(sb_data(j), "upvoted", 0);
-        smm_json_free(j);
-    }
-    smm_buf_free(&b);
-    return up;
-}
-
-int smm_sb_toggle_upvote(int mod_id, int *upvoted)
-{
-    SmmMap f = {0};
-    char id[16];
-    smm_fmt(id, sizeof id, "%d", mod_id);
-    smm_map_set(&f, "mod_id", id);
-    SmmBuf b = {0};
-    int rc = api_post("toggle_upvote", &f, &b);
-    if (rc == 0) {
-        SmmJson *j = smm_json_parse(b.p, b.n);
-        if (upvoted) *upvoted = smm_json_bool(sb_data(j), "upvoted", 0);
-        smm_json_free(j);
-    }
-    smm_buf_free(&b);
-    smm_map_free(&f);
-    return rc;
-}
-
-int smm_sb_validate_token(const char *token, char *username, size_t n)
-{
-    SmmMap f = {0};
-    smm_map_set(&f, "token", token);
-    SmmBuf b = {0};
-    int ok = 0;
-    if (api_post("validate_token", &f, &b) == 0) {
-        SmmJson *j = smm_json_parse(b.p, b.n);
-        if (smm_json_bool(sb_data(j), "valid", 0)) {
-            smm_copy(username, n, smm_json_str(sb_data(j), "username", ""));
-            ok = 1;
-        }
-        smm_json_free(j);
-    }
-    smm_buf_free(&b);
-    smm_map_free(&f);
-    return ok;
-}
-
-static int link_get(const char *query, const char *field, char *out, size_t n)
-{
-    char url[512];
-    smm_fmt(url, sizeof url, "%s?%s", LINK_BASE, query);
-    SmmBuf b = {0};
-    int code = smm_http_get(url, &b);
-    int ok = 0;
-    if (code >= 200 && code < 300) {
-        SmmJson *j = smm_json_parse(b.p, b.n);
-        const char *v = smm_json_str(sb_data(j), field, NULL);
-        if (v && *v) {
-            smm_copy(out, n, v);
-            ok = 1;
-        }
-        smm_json_free(j);
-    }
-    smm_buf_free(&b);
-    return ok;
-}
-
-int smm_sb_login_code(char *out, size_t n)
-{
-    return link_get("action=generate", "code", out, n);
-}
-
-int smm_sb_poll_login(const char *code, char *token_out, size_t n)
-{
-    char ec[128], q[256];
-    smm_url_escape(code, ec, sizeof ec);
-    smm_fmt(q, sizeof q, "action=status&code=%s", ec);
-    return link_get(q, "token", token_out, n);
-}
-
-int smm_sb_latest_tag(const char *owner, const char *repo, char *out, size_t n)
-{
-    char url[512];
-    smm_fmt(url, sizeof url, "https://api.github.com/repos/%s/%s/releases/latest", owner, repo);
-    SmmBuf b = {0};
-    int code = smm_http_get(url, &b);
-    int ok = 0;
-    if (code >= 200 && code < 300) {
-        SmmJson *j = smm_json_parse(b.p, b.n);
-        const char *t = smm_json_str(j, "tag_name", NULL);
-        if (t && *t) {
-            smm_copy(out, n, t);
-            ok = 1;
-        }
-        smm_json_free(j);
-    }
-    smm_buf_free(&b);
-    return ok;
-}
+#define LIST_TTL 600
+#define COMMUNITY_TTL 86400
 
 int smm_ts_list_packages(const char *community, SmmMods *out)
 {
@@ -216,7 +11,7 @@ int smm_ts_list_packages(const char *community, SmmMods *out)
     smm_url_escape(community, ec, sizeof ec);
     smm_fmt(url, sizeof url, "https://thunderstore.io/c/%s/api/v1/package/", ec);
     SmmBuf b = {0};
-    int code = smm_http_get(url, &b);
+    int code = smm_cached_get(url, LIST_TTL, &b);
     if (code < 200 || code >= 300) {
         smm_buf_free(&b);
         if (code >= 0) smm_set_error("Thunderstore answered with HTTP %d", code);
@@ -269,7 +64,7 @@ static int cmp_comm(const void *a, const void *b)
 int smm_ts_list_communities(SmmCommunities *out)
 {
     SmmBuf b = {0};
-    int code = smm_http_get("https://thunderstore.io/api/cyberstorm/community/?page_size=1000", &b);
+    int code = smm_cached_get("https://thunderstore.io/api/cyberstorm/community/?page_size=1000", COMMUNITY_TTL, &b);
     if (code < 200 || code >= 300) {
         smm_buf_free(&b);
         return -1;
@@ -328,4 +123,18 @@ int smm_update_latest_version(void)
     }
     smm_buf_free(&b);
     return v;
+}
+
+const char *smm_game_community(void)
+{
+    const char *c = smm_map_get(&smm_settings.thunderstore_communities, smm_settings.game_name);
+    return c ? c : smm_current_preset()->default_community;
+}
+
+int smm_game_source(void)
+{
+    if (smm_detect_loader() == SMM_LOADER_GEODE) return SMM_SRC_GEODE;
+    if (smm_strs_find(&smm_settings.manual_only_games, smm_settings.game_name, 0) >= 0) return SMM_SRC_NONE;
+    if (smm_game_community()) return SMM_SRC_THUNDERSTORE;
+    return smm_mf_supported() ? SMM_SRC_MONKEFORGE : SMM_SRC_NONE;
 }

@@ -6,7 +6,6 @@ static int g_demo;
 static int g_running;
 static char g_dir[SMM_PATH];
 static char g_fix[SMM_PATH];
-static int g_logged_in;
 
 int smm_demo_enabled(void)
 {
@@ -80,6 +79,26 @@ static const char *query_value(const char *s, const char *key, char *out, size_t
     return NULL;
 }
 
+static int geode_fixture(const char *url, char *name, size_t n)
+{
+    const char *at = strstr(url, "/geode/releases/download/");
+    if (at) {
+        smm_copy(name, n, "geode/loader.zip");
+        return 1;
+    }
+    at = strstr(url, "api.geode-sdk.org/v1/");
+    if (!at) return 0;
+    at += strlen("api.geode-sdk.org/v1/");
+    char id[96] = "";
+    if (smm_starts_with(at, "loader/")) smm_copy(name, n, "geode/loader.json");
+    else if (smm_starts_with(at, "mods?")) smm_copy(name, n, "geode/mods.json");
+    else if (sscanf(at, "mods/%95[^/]", id) != 1 || !smm_geode_safe_id(id)) return 0;
+    else if (smm_ends_with_nocase(url, "/logo")) smm_copy(name, n, "icons/Cole-QuickRejoin-1.1.0.png");
+    else if (smm_ends_with_nocase(url, "/download")) smm_fmt(name, n, "geode/%s.geode", id);
+    else smm_fmt(name, n, "geode/versions/%s.json", id);
+    return 1;
+}
+
 static int serve_monkeforge(const char *url, SmmBuf *out)
 {
     const char *g = strstr(url, "/api/v1/mods/");
@@ -104,7 +123,7 @@ static int serve_monkeforge(const char *url, SmmBuf *out)
     return 200;
 }
 
-int smm_demo_http(const char *url, const char *post, SmmBuf *out, int *handled)
+int smm_demo_http(const char *url, SmmBuf *out, int *handled)
 {
     if (!g_demo) {
         *handled = 0;
@@ -116,36 +135,21 @@ int smm_demo_http(const char *url, const char *post, SmmBuf *out, int *handled)
         return -1;
     }
     *handled = 1;
-    char act[64], tab[64];
+    const char *offline = smm_os_getenv("SMM_DEMO_OFFLINE");
+    if (offline && *offline && strcmp(offline, "0") != 0) return -1;
+    char geode[200];
+    if (geode_fixture(url, geode, sizeof geode)) {
+        char page[16];
+        query_value(url, "page", page, sizeof page);
+        if (page[0] && atoi(page) > 1) return serve_text("{\"error\":\"\",\"payload\":{\"data\":[],\"count\":6}}", out);
+        return serve_file(geode, out);
+    }
     if (strstr(url, "thunderstore.io/c/webfishing/api/v1/package/")) return serve_file("webfishing/packages.json", out);
     if (strstr(url, "thunderstore.io/c/") && strstr(url, "/api/v1/package/")) return serve_file("thunderstore_packages.json", out);
     if (strstr(url, "monkeforge.org/api/v1/mods")) return serve_monkeforge(url, out);
     if (strstr(url, "cyberstorm/community")) return serve_file("communities.json", out);
     if (strstr(url, "raw.githubusercontent.com") && strstr(url, "ver.txt")) return serve_file("ver.txt", out);
     if (strstr(url, "api.github.com") && strstr(url, "/releases/latest")) return serve_text("{\"tag_name\":\"v1.0.0\"}", out);
-    if (strstr(url, "3gv.org/link")) {
-        query_value(url, "action", act, sizeof act);
-        if (!strcmp(act, "generate")) return serve_text("{\"code\":\"DEMO-4821\"}", out);
-        return serve_text(g_logged_in ? "{\"token\":\"demo-token\"}" : "{\"token\":\"\"}", out);
-    }
-    if (strstr(url, "sevvy-wevvy.com/mods/sb/api.php")) {
-        const char *src = post ? post : url;
-        query_value(src, "action", act, sizeof act);
-        if (!strcmp(act, "register_game")) return serve_text("{\"ok\":true,\"data\":{\"id\":1}}", out);
-        if (!strcmp(act, "validate_token")) return serve_text("{\"valid\":true,\"username\":\"sevvy\"}", out);
-        if (!strcmp(act, "get_user_upvote")) return serve_text("{\"upvoted\":false}", out);
-        if (!strcmp(act, "toggle_upvote")) return serve_text("{\"upvoted\":true}", out);
-        if (!strcmp(act, "list_mods")) {
-            char page[16];
-            query_value(url, "page", page, sizeof page);
-            if (page[0] && atoi(page) > 1) return serve_text("{\"success\":true,\"mods\":[]}", out);
-            query_value(url, "tab", tab, sizeof tab);
-            char fn[96];
-            smm_fmt(fn, sizeof fn, real && *real ? "sb_real_%s.json" : "sb_mods_%s.json", tab[0] ? tab : "all");
-            return serve_file(fn, out);
-        }
-        return serve_text("{}", out);
-    }
     if (strstr(url, "/icons/") || strstr(url, "gcdn.thunderstore.io")) {
         const char *base = smm_basename(url);
         char fn[300];
@@ -187,6 +191,12 @@ int smm_demo_download(const char *url, const char *dest, int *handled)
     smm_dirname(dest, dir, sizeof dir);
     smm_os_mkdir_p(dir);
     SmmBuf dll = {0};
+    char geode[200];
+    if (geode_fixture(url, geode, sizeof geode)) {
+        char src[SMM_PATH];
+        fx(geode, src, sizeof src);
+        return smm_os_copy(src, dest);
+    }
     if (strstr(url, "BepInEx") || strstr(url, "MelonLoader")) {
         int bep = strstr(url, "BepInEx") != NULL;
         SmmZipWriter w;
@@ -246,6 +256,8 @@ int smm_demo_download(const char *url, const char *dest, int *handled)
         smm_zipw_add_mem(&w, "manifest.json", manifest, strlen(manifest));
         smm_zipw_add_mem(&w, "README.md", "# demo package\n", strlen("# demo package\n"));
         smm_zipw_add_mem(&w, file, dll.p, dll.n);
+        smm_fmt(file, sizeof file, "mods-unpacked/%s-%s/manifest.json", owner, name);
+        smm_zipw_add_mem(&w, file, manifest, strlen(manifest));
         smm_buf_free(&dll);
         return smm_zipw_close(&w);
     }
@@ -364,7 +376,6 @@ static void build_sb(const char *game, const SmmMap *versions)
     smm_join(p, sizeof p, settings, "mod_versions.json");
     smm_file_write(p, b.p, b.n);
     smm_buf_free(&b);
-    if (g_logged_in) smm_token_save("demo-token");
     char hist[SMM_PATH], src[SMM_PATH];
     smm_join(hist, sizeof hist, sb, "LogHistory");
     smm_os_mkdir_p(hist);
@@ -405,6 +416,30 @@ static void build_game_dir(const char *game)
     smm_os_copy_tree(src, cfg);
     smm_join(p, sizeof p, bep, "LogOutput.log");
     copy_fixture("LogOutput.log", p);
+}
+
+static void build_geometry_dash(const char *steamapps)
+{
+    char game[SMM_PATH], mods[SMM_PATH], src[SMM_PATH], dest[SMM_PATH], name[120];
+    smm_join3(game, sizeof game, steamapps, "common", "Geometry Dash");
+    smm_join(dest, sizeof dest, game, "GeometryDash.exe");
+    if (!smm_os_is_file(dest)) return;
+    smm_map_set(&smm_settings.known_game_paths, "Geometry Dash", dest);
+    const char *loader[] = {"XInput1_4.dll", "Geode.dll"};
+    for (int i = 0; i < 2; i++) {
+        smm_join(dest, sizeof dest, game, loader[i]);
+        smm_file_write(dest, "MZ", 2);
+    }
+    smm_join3(mods, sizeof mods, game, "geode", "mods");
+    smm_os_mkdir_p(mods);
+    const char *ids[] = {"geode.node-ids", "eclipse.eclipse-menu"};
+    for (int i = 0; i < 2; i++) {
+        smm_fmt(name, sizeof name, "geode/%s.geode", ids[i]);
+        fx(name, src, sizeof src);
+        smm_fmt(name, sizeof name, "%s.geode%s", ids[i], i ? ".disabled" : "");
+        smm_join(dest, sizeof dest, mods, name);
+        smm_os_copy(src, dest);
+    }
 }
 
 static void build_packs(void)
@@ -503,8 +538,6 @@ int smm_demo_init(const char *fixtures)
     smm_join(marker, sizeof marker, g_dir, ".smm-demo");
     smm_file_write(marker, "demo\n", strlen("demo\n"));
     g_demo = 1;
-    const char *login = smm_os_getenv("SMM_DEMO_LOGIN");
-    g_logged_in = login && *login && strcmp(login, "0") != 0;
     smm_set_root_override(g_dir);
     char steam[SMM_PATH], steamapps[SMM_PATH], tmp[SMM_PATH];
     smm_join(steam, sizeof steam, g_dir, "steam");
@@ -522,8 +555,7 @@ int smm_demo_init(const char *fixtures)
     smm_copy(smm_settings.game_path, sizeof smm_settings.game_path, exe);
     smm_map_set(&smm_settings.known_game_paths, "Gorilla Tag", exe);
     const char *src = smm_os_getenv("SMM_DEMO_SOURCE");
-    if (src && strcmp(src, "mf") == 0) smm_strs_add(&smm_settings.monkeforge_games, "Gorilla Tag");
-    else if (!src || strcmp(src, "sb") != 0) smm_map_set(&smm_settings.thunderstore_communities, "Gorilla Tag", "gorilla-tag");
+    if (!src || strcmp(src, "mf") != 0) smm_map_set(&smm_settings.thunderstore_communities, "Gorilla Tag", "gorilla-tag");
     smm_settings.app_version_seen = SMM_VERSION;
     const char *tut = smm_os_getenv("SMM_DEMO_TUTORIAL");
     smm_settings.has_seen_tutorial = !(tut && *tut && strcmp(tut, "0") != 0);
@@ -536,8 +568,8 @@ int smm_demo_init(const char *fixtures)
     build_sb(gd, &versions);
     smm_map_free(&versions);
     build_packs();
+    build_geometry_dash(steamapps);
     smm_state_save();
     smm_dc_load_settings();
-    if (g_logged_in) smm_sb_set_token("demo-token");
     return 0;
 }

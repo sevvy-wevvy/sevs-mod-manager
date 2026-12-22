@@ -8,10 +8,10 @@
 extern "C" {
 #endif
 
-#define SMM_VERSION 3
-#define SMM_VERSION_TEXT "3.0"
+#define SMM_VERSION 4
+#define SMM_VERSION_TEXT "4.0"
 #define SMM_PATH 1024
-#define SMM_USER_AGENT "SevsModManager/1.0"
+#define SMM_USER_AGENT "SevsModManager/" SMM_VERSION_TEXT
 #define SMM_MAX_LOADOUTS 20
 
 typedef struct {
@@ -31,8 +31,8 @@ typedef struct {
 
 typedef struct SmmProgress SmmProgress;
 
-enum { SMM_SRC_API = 0, SMM_SRC_THUNDERSTORE = 1, SMM_SRC_MONKEFORGE = 2 };
-enum { SMM_LOADER_BEPINEX = 0, SMM_LOADER_MELON = 1, SMM_LOADER_GDWEAVE = 2 };
+enum { SMM_SRC_NONE = 0, SMM_SRC_THUNDERSTORE = 1, SMM_SRC_MONKEFORGE = 2, SMM_SRC_GEODE = 3 };
+enum { SMM_LOADER_BEPINEX = 0, SMM_LOADER_MELON = 1, SMM_LOADER_GDWEAVE = 2, SMM_LOADER_GEODE = 3, SMM_LOADER_GODOT = 4 };
 enum { SMM_THEME_BLACK = 0, SMM_THEME_WHITE = 1, SMM_THEME_CUSTOM = 2, SMM_THEME_SYNCED_SB = 3, SMM_THEME_R2MODMAN = 4 };
 enum { SMM_LAYOUT_SMM = 0, SMM_LAYOUT_R2MODMAN = 1, SMM_LAYOUT_MONKE = 2 };
 enum { SMM_PROTON_NOT_LINUX = 0, SMM_PROTON_NOT_STEAM_GAME = 1, SMM_PROTON_UNKNOWN = 2, SMM_PROTON_CONFIGURED = 3, SMM_PROTON_NEEDS_CONFIG = 4 };
@@ -132,6 +132,8 @@ typedef struct {
     int n_paths;
     const char *default_community;
     int steam_app_id;
+    const char *loader;
+    const char *native_exe;
 } SmmPreset;
 
 typedef struct {
@@ -149,7 +151,6 @@ typedef struct {
     SmmMap thunderstore_communities;
     SmmStrs hidden_presets;
     SmmStrs manual_only_games;
-    SmmStrs monkeforge_games;
     SmmMap steam_exe_paths;
     SmmMap loader_overrides;
     SmmStrs disable_starting_indicator;
@@ -283,6 +284,9 @@ int smm_preset_count(void);
 const SmmPreset *smm_preset_at(int i);
 const SmmPreset *smm_preset_find(const char *name);
 const SmmPreset *smm_current_preset(void);
+const SmmPreset *smm_preset_for_exe(const char *path);
+const SmmPreset *smm_game_preset(void);
+int smm_preset_locate(const SmmPreset *p, char *out, size_t n);
 void smm_current_slug(char *out, size_t n);
 void smm_derive_slug(const char *name, char *out, size_t n);
 
@@ -306,6 +310,8 @@ int smm_bepinex_present(void);
 void smm_ensure_sb_folder(void);
 int smm_detect_loader(void);
 const char *smm_loader_name(int kind);
+const char *smm_mod_ext(int kind);
+const char *smm_mods_folder_name(int kind);
 int smm_loader_from_name(const char *name);
 int smm_is_gdweave_game(void);
 int smm_loader_installed(int kind, const char *game_dir);
@@ -323,9 +329,6 @@ double smm_dc_get_float(const char *key, double def);
 void smm_dc_set_float(const char *key, double val);
 const char *smm_dc_get_string(const char *key, const char *def);
 void smm_dc_set_string(const char *key, const char *val);
-int smm_token_load(char *out, size_t n);
-int smm_token_save(const char *token);
-void smm_token_delete(void);
 void smm_mod_version_get(const char *key, char *out, size_t n);
 void smm_mod_version_set(const char *key, const char *version);
 void smm_mod_version_delete(const char *key);
@@ -390,22 +393,19 @@ int smm_bug_report_export(const char *dest_zip, const SmmStrs *lines);
 int smm_log_line_level(const char *line);
 
 int smm_http_get(const char *url, SmmBuf *out);
-int smm_http_post_form(const char *url, const SmmMap *fields, SmmBuf *out);
 int smm_http_download(const char *url, const char *dest, SmmProgress *p, const char *label, int pct_from, int pct_to);
 int smm_http_download_max(const char *url, const char *dest, SmmProgress *p, const char *label, int pct_from, int pct_to, long long max_bytes);
-int smm_http_url_exists(const char *url);
 const char *smm_http_backend(void);
 
-int smm_sb_register_game(const char *slug);
-int smm_sb_list_mods(const char *tab, int page, int game_id, SmmMods *out);
-int smm_sb_user_upvoted(int mod_id);
-int smm_sb_toggle_upvote(int mod_id, int *upvoted);
-int smm_sb_validate_token(const char *token, char *username, size_t n);
-int smm_sb_login_code(char *out, size_t n);
-int smm_sb_poll_login(const char *code, char *token_out, size_t n);
-int smm_sb_latest_tag(const char *owner, const char *repo, char *out, size_t n);
-void smm_sb_set_token(const char *token);
-const char *smm_sb_token(void);
+int smm_cached_get(const char *url, int ttl, SmmBuf *out);
+void smm_cache_expire(void);
+void smm_cache_prune(long long max_age, long long max_bytes);
+
+const char *smm_game_community(void);
+int smm_game_source(void);
+
+int smm_geode_list(SmmMods *out);
+
 int smm_ts_list_packages(const char *community, SmmMods *out);
 int smm_ts_list_communities(SmmCommunities *out);
 int smm_ts_guess_community(const char *game_name, char *out, size_t n);
@@ -413,7 +413,6 @@ int smm_update_latest_version(void);
 
 int smm_mf_supported(void);
 int smm_mf_active(void);
-void smm_mf_set_active(int on);
 int smm_mf_list(SmmMods *out);
 int smm_mf_install(const SmmMod *m, SmmProgress *p);
 int smm_mf_is_installed(const SmmMod *m);

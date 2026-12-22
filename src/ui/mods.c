@@ -2,39 +2,27 @@
 #include <stdlib.h>
 #include <string.h>
 #include "app.h"
+#include "../core/internal.h"
 
 typedef struct {
-    int mode;
-    char tab[16];
-    int page;
-    int game_id;
+    int source;
     char community[96];
-    int use_ts;
-    int use_mf;
-    int local;
-    int manual;
+    char key[SMM_PATH + 200];
     SmmMods out;
-    int more;
     int ok;
     char err[200];
-    char user[96];
-    int token_ok;
-    int new_game_id;
-    int upvoted[512];
-    int n_upvoted;
 } LoadReq;
 
-enum { LM_INIT, LM_LOAD, LM_MORE };
+#define LIST_AGE 600
 
-static const char *const TABS[4] = {"all", "featured", "verified", "unverified"};
 static const char *const TAB_NAMES[4] = {"All", "Featured", "Verified", "Unverified"};
 
 static SmmMods cache;
-static SmmMods view;
+static char cache_key[SMM_PATH + 200];
+static long long cache_at;
+static int *view;
+static int view_n;
 static int tab_idx;
-static int page = 1;
-static int game_id;
-static int more_visible;
 static char search[160];
 static char list_status[200] = "Loading...";
 static int sel = -1;
@@ -42,16 +30,6 @@ static char sel_key[200];
 static Scroll list_scroll;
 static Job load_job;
 static LoadReq *req;
-static char token[256];
-static char username[96];
-static int upvoted[512];
-static int n_upvoted;
-static int login_pending;
-static char login_code[32];
-static Job login_job;
-static volatile int login_state;
-static char login_user[96];
-static char login_tok[256];
 static int tutorial_on;
 static int tutorial_busy;
 static int tutorial_pct;
@@ -62,29 +40,34 @@ static int ctx_frame;
 
 static void drop_view(void)
 {
-    free(view.v);
-    memset(&view, 0, sizeof(view));
+    free(view);
+    view = NULL;
+    view_n = 0;
     sel = -1;
 }
 
-static int use_mf(void)
+static void drop_cache(void)
 {
-    return smm_mf_active();
+    drop_view();
+    smm_mods_free(&cache);
+    memset(&cache, 0, sizeof(cache));
+    cache_key[0] = 0;
 }
 
-static int use_ts(void)
+static SmmMod *shown(int i)
 {
-    return !use_mf() && smm_map_get(&smm_settings.thunderstore_communities, smm_settings.game_name) != NULL;
-}
-
-static int local_list(void)
-{
-    return use_ts() || use_mf();
+    return &cache.v[view[i]];
 }
 
 static const char *community(void)
 {
-    return smm_map_get(&smm_settings.thunderstore_communities, smm_settings.game_name);
+    const char *c = smm_game_community();
+    return c ? c : "";
+}
+
+static void current_key(char *out, size_t n)
+{
+    snprintf(out, n, "%d|%s|%d|%s|%s", smm_game_source(), community(), smm_detect_loader(), smm_settings.game_name, smm_settings.game_path);
 }
 
 static int manual_only(void)
@@ -125,358 +108,182 @@ static int is_disabled(const SmmMod *m)
 static void remember_selection(void)
 {
     sel_key[0] = 0;
-    if (sel >= 0 && sel < view.n) snprintf(sel_key, sizeof(sel_key), "%d|%s", view.v[sel].source, view.v[sel].dll_name);
+    if (sel >= 0 && sel < view_n) snprintf(sel_key, sizeof(sel_key), "%d|%s", shown(sel)->source, shown(sel)->dll_name);
 }
 
 static void rebuild_view(void)
 {
     remember_selection();
-    free(view.v);
-    memset(&view, 0, sizeof(view));
-    SmmMods tmp;
-    memset(&tmp, 0, sizeof(tmp));
-    if (local_list()) smm_filter_mods(&cache, TABS[tab_idx], &tmp);
-    else for (int i = 0; i < cache.n; i++) smm_mods_add(&tmp, &cache.v[i]);
-    smm_sort_mods(&tmp);
-    char q[160];
-    snprintf(q, sizeof(q), "%s", search);
-    for (char *p = q; *p; p++)
-        if (*p >= 'A' && *p <= 'Z') *p += 32;
-    for (int i = 0; i < tmp.n; i++) {
-        if (q[0]) {
-            char a[256], b[256];
-            snprintf(a, sizeof(a), "%s", tmp.v[i].name);
-            snprintf(b, sizeof(b), "%s", tmp.v[i].author);
-            for (char *p = a; *p; p++)
-                if (*p >= 'A' && *p <= 'Z') *p += 32;
-            for (char *p = b; *p; p++)
-                if (*p >= 'A' && *p <= 'Z') *p += 32;
-            if (!strstr(a, q) && !strstr(b, q)) continue;
-        }
-        smm_mods_add(&view, &tmp.v[i]);
-    }
-    free(tmp.v);
-    int found = -1;
-    if (sel_key[0])
-        for (int i = 0; i < view.n; i++) {
+    free(view);
+    view_n = 0;
+    view = malloc((size_t)(cache.n ? cache.n : 1) * sizeof(*view));
+    sel = -1;
+    for (int i = 0; view && i < cache.n; i++) {
+        const SmmMod *m = &cache.v[i];
+        if (tab_idx == 1 && !m->featured) continue;
+        if (tab_idx == 2 && !m->verified) continue;
+        if (tab_idx == 3 && m->verified) continue;
+        if (search[0] && !smm_stristr(m->name, search) && !smm_stristr(m->author, search)) continue;
+        if (sel_key[0]) {
             char k[200];
-            snprintf(k, sizeof(k), "%d|%s", view.v[i].source, view.v[i].dll_name);
-            if (strcmp(k, sel_key) == 0) found = i;
+            snprintf(k, sizeof(k), "%d|%s", m->source, m->dll_name);
+            if (strcmp(k, sel_key) == 0) sel = view_n;
         }
-    sel = found;
+        view[view_n++] = i;
+    }
 }
 
-typedef struct {
-    SmmMod *mod;
-    int *pending;
-    int ok;
-} ExistJob;
-
-static void exist_check(void *p)
+static void count_status(void)
 {
-    ExistJob *j = p;
-    char url[512];
-    j->ok = smm_mod_download_url(j->mod, url, sizeof(url)) >= 0 && smm_http_url_exists(url) > 0;
-    __sync_fetch_and_sub(j->pending, 1);
+    char t[64];
+    snprintf(t, sizeof(t), "%d mods", view_n);
+    mods_set_status(t);
 }
 
 static void load_worker(void *p)
 {
     LoadReq *r = p;
-    r->ok = 1;
-    if (r->manual) return;
-    if (r->mode == LM_INIT && !r->local) {
-        if (smm_token_load(token, sizeof(token)) > 0 && token[0]) {
-            smm_sb_set_token(token);
-            if (smm_sb_validate_token(token, r->user, sizeof(r->user)) > 0) r->token_ok = 1;
-            else smm_sb_set_token(NULL);
-        }
-        char slug[64];
-        smm_current_slug(slug, sizeof(slug));
-        int id = smm_sb_register_game(slug);
-        r->new_game_id = id > 0 ? id : 0;
-        r->game_id = r->new_game_id;
-    }
-    if (r->use_mf) {
-        if (smm_mf_list(&r->out) < 0) r->ok = 0;
-    } else if (r->use_ts) {
-        if (smm_ts_list_packages(r->community, &r->out) < 0) r->ok = 0;
-    } else {
-        SmmMods got;
-        memset(&got, 0, sizeof(got));
-        if (smm_sb_list_mods(r->tab, r->page, r->game_id, &got) < 0) r->ok = 0;
-        r->more = got.n >= 15;
-        if (!smm_demo_enabled()) {
-            ExistJob *jobs = calloc((size_t)(got.n ? got.n : 1), sizeof(*jobs));
-            int pending = got.n;
-            for (int i = 0; i < got.n; i++) {
-                jobs[i].mod = &got.v[i];
-                jobs[i].pending = &pending;
-                if (smm_thread_start(exist_check, &jobs[i]) < 0) exist_check(&jobs[i]);
-            }
-            while (__sync_fetch_and_add(&pending, 0) > 0) smm_sleep_ms(20);
-            for (int i = 0; i < got.n; i++) {
-                if (jobs[i].ok) smm_mods_add(&r->out, &got.v[i]);
-                else smm_strs_free(&got.v[i].deps);
-            }
-            free(jobs);
-            free(got.v);
-        } else {
-            r->out = got;
-        }
-        if (r->ok && smm_sb_token()) {
-            for (int i = 0; i < r->out.n && r->n_upvoted < 512; i++)
-                if (smm_sb_user_upvoted(r->out.v[i].id) > 0) r->upvoted[r->n_upvoted++] = r->out.v[i].id;
-        }
-    }
-    if (!r->ok) snprintf(r->err, sizeof(r->err), "%s", smm_error());
+    int rc = 0;
+    if (r->source == SMM_SRC_MONKEFORGE) rc = smm_mf_list(&r->out);
+    else if (r->source == SMM_SRC_GEODE) rc = smm_geode_list(&r->out);
+    else rc = smm_ts_list_packages(r->community, &r->out);
+    r->ok = rc >= 0;
+    if (r->ok) smm_sort_mods(&r->out);
+    else snprintf(r->err, sizeof(r->err), "%s", smm_error());
 }
 
-static void start_load(int mode)
+static void start_load(void)
 {
     if (job_running(&load_job)) return;
-    if (manual_only()) {
-        drop_view();
-    smm_mods_free(&cache);
-        memset(&cache, 0, sizeof(cache));
-        rebuild_view();
-        mods_set_status("No mod library for this game. Manage mods manually via Installed.");
+    int source = smm_game_source();
+    if (source == SMM_SRC_NONE) {
+        drop_cache();
+        mods_set_status("No mod library, use Install External Mod");
         return;
     }
+    if (req) smm_mods_free(&req->out);
     free(req);
     req = calloc(1, sizeof(*req));
-    req->mode = mode;
-    snprintf(req->tab, sizeof(req->tab), "%s", TABS[tab_idx]);
-    req->page = page;
-    req->game_id = game_id;
-    req->use_ts = use_ts();
-    req->use_mf = use_mf();
-    req->local = req->use_ts || req->use_mf;
-    snprintf(req->community, sizeof(req->community), "%s", community() ? community() : "");
-    if (req->use_ts && !req->community[0]) {
-        mods_set_status("No Thunderstore community configured.");
-        return;
-    }
-    if (req->local && cache.n > 0 && mode != LM_INIT) {
-        rebuild_view();
-        char t[64];
-        snprintf(t, sizeof(t), "%d mods", view.n);
-        mods_set_status(t);
-        return;
-    }
+    req->source = source;
+    snprintf(req->community, sizeof(req->community), "%s", community());
+    current_key(req->key, sizeof(req->key));
     mods_set_status("Loading...");
-    more_visible = 0;
     job_start(&load_job, load_worker, req);
 }
 
 void mods_poll(void)
 {
-    if (job_finished(&load_job) && req) {
-        if (!req->ok) {
-            char t[260];
-            snprintf(t, sizeof(t), "Load failed: %s", req->err);
-            mods_set_status(t);
-        } else {
-            if (req->mode == LM_INIT && !req->local) {
-                game_id = req->new_game_id;
-                snprintf(username, sizeof(username), "%s", req->user);
-                if (!req->token_ok) token[0] = 0;
-            }
-            if (req->local) {
-                drop_view();
-    smm_mods_free(&cache);
-                cache = req->out;
-            } else {
-                if (page == 1 || req->mode != LM_MORE) {
-                    drop_view();
-    smm_mods_free(&cache);
-                    cache = req->out;
-                } else {
-                    for (int i = 0; i < req->out.n; i++) smm_mods_add(&cache, &req->out.v[i]);
-                    free(req->out.v);
-                }
-                n_upvoted = req->n_upvoted;
-                memcpy(upvoted, req->upvoted, sizeof(upvoted));
-                more_visible = req->more;
-            }
-            memset(&req->out, 0, sizeof(req->out));
-            rebuild_view();
-            char t[64];
-            snprintf(t, sizeof(t), "%d mods", view.n);
-            mods_set_status(t);
-            app_status("Ready.");
-        }
+    if (!job_finished(&load_job) || !req) return;
+    char key[SMM_PATH + 200];
+    current_key(key, sizeof(key));
+    if (strcmp(key, req->key) != 0) {
+        smm_mods_free(&req->out);
         free(req);
         req = NULL;
+        start_load();
+        return;
     }
-    if (login_state == 2) {
-        login_state = 0;
-        login_pending = 0;
-        login_code[0] = 0;
-        snprintf(token, sizeof(token), "%s", login_tok);
-        snprintf(username, sizeof(username), "%s", login_user);
-        char t[160];
-        snprintf(t, sizeof(t), "Logged in as @%s", username);
+    if (!req->ok) {
+        char t[260];
+        snprintf(t, sizeof(t), "Load failed: %s", req->err);
         mods_set_status(t);
-    } else if (login_state == 3) {
-        login_state = 0;
-        login_pending = 0;
-        login_code[0] = 0;
-        mods_set_status("Login timed out.");
+    } else {
+        remember_selection();
+        char keep[200];
+        snprintf(keep, sizeof(keep), "%s", sel_key);
+        drop_cache();
+        cache = req->out;
+        memset(&req->out, 0, sizeof(req->out));
+        snprintf(cache_key, sizeof(cache_key), "%s", req->key);
+        cache_at = smm_os_now();
+        rebuild_view();
+        for (int i = 0; keep[0] && i < view_n; i++) {
+            char k[200];
+            snprintf(k, sizeof(k), "%d|%s", shown(i)->source, shown(i)->dll_name);
+            if (strcmp(k, keep) == 0) sel = i;
+        }
+        count_status();
+        app_status("Ready.");
     }
+    smm_mods_free(&req->out);
+    free(req);
+    req = NULL;
 }
 
 void mods_init(void)
 {
     sel = -1;
-    start_load(LM_INIT);
+    start_load();
 }
 
 void mods_activate(void)
 {
-    page = 1;
-    drop_view();
-    smm_mods_free(&cache);
-    memset(&cache, 0, sizeof(cache));
-    start_load(LM_INIT);
+    char key[SMM_PATH + 200];
+    current_key(key, sizeof(key));
+    if (cache.n > 0 && strcmp(key, cache_key) == 0 && smm_os_now() - cache_at < LIST_AGE) return;
+    drop_cache();
+    start_load();
+}
+
+static void refresh_list(void)
+{
+    smm_cache_expire();
+    drop_cache();
+    start_load();
 }
 
 void mods_select(int idx)
 {
     mods_poll();
-    if (idx >= 0 && idx < view.n) sel = idx;
+    if (idx >= 0 && idx < view_n) sel = idx;
 }
 
 static void switch_tab(int i)
 {
     tab_idx = i;
-    page = 1;
-    if (local_list()) rebuild_view();
-    else {
-        drop_view();
-    smm_mods_free(&cache);
-        memset(&cache, 0, sizeof(cache));
-        rebuild_view();
-        start_load(LM_LOAD);
-    }
+    rebuild_view();
+    count_status();
+}
+
+static void use_thunderstore(const char *slug)
+{
+    smm_map_set(&smm_settings.thunderstore_communities, smm_settings.game_name, slug);
+    smm_state_save();
+    char t[200];
+    snprintf(t, sizeof(t), "Using Thunderstore community \"%s\".", slug);
+    mods_set_status(t);
+    mods_activate();
 }
 
 static void toggle_source(void)
 {
     const char *game = smm_settings.game_name;
-    if (use_mf()) {
-        smm_mf_set_active(0);
-        smm_state_save();
-        char t[200];
-        snprintf(t, sizeof(t), "%s now uses Sev's Mod Manager's own mod list.", game);
-        mods_set_status(t);
-        mods_activate();
-        return;
-    }
-    if (use_ts() && smm_mf_supported()) {
-        smm_map_del(&smm_settings.thunderstore_communities, game);
-        smm_mf_set_active(1);
-        smm_state_save();
-        mods_set_status("Using MonkeForge.");
-        mods_activate();
-        return;
-    }
-    if (use_ts()) {
-        smm_map_del(&smm_settings.thunderstore_communities, game);
-        smm_state_save();
-        char t[200];
-        snprintf(t, sizeof(t), "%s now uses Sev's Mod Manager's own mod list.", game);
-        mods_set_status(t);
-        mods_activate();
-        return;
-    }
-    char guess[96];
-    if (smm_ts_guess_community(game, guess, sizeof(guess)) >= 0 && guess[0]) {
-        smm_map_set(&smm_settings.thunderstore_communities, game, guess);
-        smm_state_save();
-        char t[200];
-        snprintf(t, sizeof(t), "Using Thunderstore community \"%s\".", guess);
-        mods_set_status(t);
-        mods_activate();
-    } else {
-        mods_set_status("Couldn't guess a community, pick one.");
-        dlg_community_open();
-    }
-}
-
-static void login_worker(void *p)
-{
-    (void)p;
-    char code[32] = "";
-    if (smm_sb_login_code(code, sizeof(code)) < 0 || !code[0]) {
-        login_state = 3;
-        return;
-    }
-    snprintf(login_code, sizeof(login_code), "%s", code);
-    char url[120];
-    snprintf(url, sizeof(url), "https://3gv.org/link?code=%s", code);
-    smm_open_url(url);
-    for (int i = 0; i < 60; i++) {
-        smm_sleep_ms(3000);
-        char tok[256] = "";
-        if (smm_sb_poll_login(code, tok, sizeof(tok)) > 0 && tok[0]) {
-            smm_token_save(tok);
-            smm_sb_set_token(tok);
-            char user[96] = "";
-            smm_sb_validate_token(tok, user, sizeof(user));
-            snprintf(login_tok, sizeof(login_tok), "%s", tok);
-            snprintf(login_user, sizeof(login_user), "%s", user);
-            login_state = 2;
+    const SmmPreset *preset = smm_game_preset();
+    int source = smm_game_source();
+    char guess[96] = "";
+    if (source == SMM_SRC_GEODE) return;
+    if (smm_mf_supported()) {
+        if (source == SMM_SRC_THUNDERSTORE) {
+            smm_map_del(&smm_settings.thunderstore_communities, game);
+            smm_strs_remove(&smm_settings.manual_only_games, game);
+            smm_state_save();
+            mods_activate();
+            mods_set_status("Using MonkeForge.");
             return;
         }
-    }
-    login_state = 3;
-}
-
-static void do_login(void)
-{
-    if (login_pending && login_code[0]) {
-        char url[120];
-        snprintf(url, sizeof(url), "https://3gv.org/link?code=%s", login_code);
-        smm_open_url(url);
+        if (smm_ts_guess_community(game, guess, sizeof(guess)) < 0 || !guess[0]) snprintf(guess, sizeof(guess), "gorilla-tag");
+        smm_strs_remove(&smm_settings.manual_only_games, game);
+        use_thunderstore(guess);
         return;
     }
-    login_pending = 1;
-    job_start(&login_job, login_worker, NULL);
-}
-
-static void do_logout(void)
-{
-    token[0] = 0;
-    username[0] = 0;
-    smm_sb_set_token(NULL);
-    smm_token_delete();
-    n_upvoted = 0;
-    mods_set_status("Logged out.");
-}
-
-static int is_upvoted(int id)
-{
-    for (int i = 0; i < n_upvoted; i++)
-        if (upvoted[i] == id) return 1;
-    return 0;
-}
-
-static void do_upvote(SmmMod *m)
-{
-    if (!token[0]) {
-        do_login();
-        return;
-    }
-    int now = 0;
-    if (smm_sb_toggle_upvote(m->id, &now) < 0) return;
-    if (now) {
-        if (n_upvoted < 512) upvoted[n_upvoted++] = m->id;
-        m->upvotes++;
-    } else {
-        for (int i = 0; i < n_upvoted; i++)
-            if (upvoted[i] == m->id) upvoted[i] = upvoted[--n_upvoted];
-        if (m->upvotes > 0) m->upvotes--;
+    if (source == SMM_SRC_THUNDERSTORE) return;
+    if (preset && !preset->default_community && !manual_only()) return;
+    smm_strs_remove(&smm_settings.manual_only_games, game);
+    if (preset && preset->default_community) use_thunderstore(preset->default_community);
+    else if (smm_ts_guess_community(game, guess, sizeof(guess)) >= 0 && guess[0]) use_thunderstore(guess);
+    else {
+        mods_set_status("Couldn't guess a community, pick one.");
+        dlg_community_open();
     }
 }
 
@@ -485,7 +292,7 @@ static SmmMod tutorial_mod;
 static SmmMod *selected(void)
 {
     if (tutorial_on) return &tutorial_mod;
-    return sel >= 0 && sel < view.n ? &view.v[sel] : NULL;
+    return sel >= 0 && sel < view_n ? shown(sel) : NULL;
 }
 
 void mods_tutorial_show(int on)
@@ -502,7 +309,7 @@ void mods_tutorial_show(int on)
         snprintf(tutorial_mod.description, sizeof(tutorial_mod.description), "A demo mod for the tutorial. Nothing real gets downloaded.");
         snprintf(tutorial_mod.author, sizeof(tutorial_mod.author), "Tutorial");
         tutorial_mod.verified = 1;
-        tutorial_mod.source = SMM_SRC_API;
+        tutorial_mod.source = SMM_SRC_NONE;
     }
 }
 
@@ -591,13 +398,14 @@ static void finish_uninstall(SmmMod *m)
 static void install_external(void)
 {
     char path[SMM_PATH];
-    if (file_pick_open("Select Mod DLL", "DLL files", "dll", path, sizeof(path)) <= 0) return;
+    int loader = smm_detect_loader();
+    const char *title = "Select Mod DLL", *kind = "DLL files", *ext = smm_mod_ext(loader) + 1;
+    if (loader == SMM_LOADER_GODOT) title = "Select Mod Zip", kind = "Zip files";
+    else if (loader == SMM_LOADER_GEODE) title = "Select Geode Mod", kind = "Geode mods";
+    else if (loader == SMM_LOADER_GDWEAVE) title = "Select Mod", kind = "Mod files", ext = "zip dll";
+    if (file_pick_open(title, kind, ext, path, sizeof(path)) <= 0) return;
     char name[200];
-    const char *b = strrchr(path, '/');
-    if (!b) b = strrchr(path, '\\');
-    snprintf(name, sizeof(name), "%s", b ? b + 1 : path);
-    char *dot = strrchr(name, '.');
-    if (dot) *dot = 0;
+    smm_stem(path, name, sizeof(name));
     if (smm_mod_install_local(path) >= 0) {
         char t[260];
         snprintf(t, sizeof(t), "%s installed.", name);
@@ -614,7 +422,7 @@ static R install_r;
 
 const SmmMods *mods_latest(void)
 {
-    return local_list() ? &cache : NULL;
+    return &cache;
 }
 
 R mods_install_rect(void)
@@ -647,7 +455,7 @@ static void draw_row(R row, const SmmMod *m, int selected_row, int hov)
     double sw = tx_w(sub, 10.7, 0);
     tx(x, y + 31, sub, 10.7, P.sub, 0);
     char up[24];
-    if (m->source == SMM_SRC_MONKEFORGE) {
+    if (m->source == SMM_SRC_MONKEFORGE || m->source == SMM_SRC_GEODE) {
         snprintf(up, sizeof(up), "%d downloads", m->upvotes);
         tx(x + sw, y + 31, up, 10.7, P.sub, 0);
     } else {
@@ -655,11 +463,6 @@ static void draw_row(R row, const SmmMod *m, int selected_row, int hov)
         ic_up_tri(rect(x + sw, y + 35, 7, 7), P.sub);
         tx(x + sw + 8, y + 31, up, 10.7, P.sub, 0);
     }
-    char key[200];
-    mod_key(m, key, sizeof(key));
-    char ver[48];
-    smm_mod_version_get(m->repo_url, ver, sizeof(ver));
-    if (ver[0]) goome_draw_circle(K.c, (m->icon_url[0] ? row.x + row.w - 56 : row.x + row.w - 16) + 4, row.y + 12, 4, col_rgb(255, 95, 86));
     hline(row.x, row.x + row.w, row.y + row.h - 1, P.border);
 }
 
@@ -668,21 +471,15 @@ static void draw_list(R lp)
     R inner = inset(lp, 2);
     R status = cut_bottom(&inner, 22);
     R prog = cut_bottom(&inner, 3);
-    R more = rect(0, 0, 0, 0);
-    if (more_visible) more = cut_bottom(&inner, 32);
     tx_in(rect(status.x + 6, status.y, status.w - 6, status.h), list_status, 12, P.sub, 0, AL_LEFT);
     int pct = tutorial_busy ? tutorial_pct : app_progress_pct();
     if (pct > 0) fill(rect(prog.x, prog.y, prog.w * pct / 100.0, prog.h), 0, P.accent);
-    if (more_visible && w_button(rect(more.x + 2, more.y + 2, more.w - 4, more.h - 4), "Load More", BTN_SOLID, !job_running(&load_job))) {
-        page++;
-        start_load(LM_MORE);
-    }
     fill(inner, 0, P.surface);
     double rh = 56;
-    sc_begin(&list_scroll, inner, view.n * rh);
+    sc_begin(&list_scroll, inner, view_n * rh);
     int first = (int)(list_scroll.off / rh), last = (int)((list_scroll.off + inner.h) / rh) + 1;
     if (first < 0) first = 0;
-    if (last > view.n) last = view.n;
+    if (last > view_n) last = view_n;
     int ctx_row = -1;
     for (int i = first; i < last; i++) {
         R row = rect(inner.x, inner.y + i * rh - list_scroll.off, inner.w, rh);
@@ -693,7 +490,7 @@ static void draw_list(R lp)
             sel = i;
             ctx_row = i;
         }
-        draw_row(row, &view.v[i], i == sel, hov && i != sel);
+        draw_row(row, shown(i), i == sel, hov && i != sel);
     }
     if (ctx_row >= 0) {
         ctx_open = 1;
@@ -701,22 +498,22 @@ static void draw_list(R lp)
         ctx_y = K.my;
         ctx_frame = K.frame;
     }
-    sc_end(&list_scroll, inner, view.n * rh);
+    sc_end(&list_scroll, inner, view_n * rh);
 }
 
 static void draw_ctx_menu(void)
 {
-    if (!ctx_open || sel < 0 || sel >= view.n) {
+    if (!ctx_open || sel < 0 || sel >= view_n) {
         ctx_open = 0;
         return;
     }
-    SmmMod *m = &view.v[sel];
+    SmmMod *m = shown(sel);
     int inst = is_installed(m), dis = !inst && is_disabled(m);
     const char *items[3];
     int n = 0;
     items[n++] = inst || dis ? "Uninstall" : "Install";
     if (m->repo_url[0]) {
-        items[n++] = m->source == SMM_SRC_MONKEFORGE ? "Open MonkeForge Page" : m->source == SMM_SRC_THUNDERSTORE ? "Open Thunderstore Page" : "Open GitHub Page";
+        items[n++] = m->source == SMM_SRC_MONKEFORGE ? "Open MonkeForge Page" : m->source == SMM_SRC_GEODE ? "Open Geode Page" : "Open Thunderstore Page";
         items[n++] = "Copy Link";
     }
     double w = 200, ih = 30, h = n * ih + 8;
@@ -764,7 +561,7 @@ static void draw_detail(R dp)
     double aw = tx_w(a, 13, 0);
     tx(c.x, c.y + 32, a, 13, P.sub, 0);
     char up[96];
-    if (m->source == SMM_SRC_MONKEFORGE) {
+    if (m->source == SMM_SRC_MONKEFORGE || m->source == SMM_SRC_GEODE) {
         snprintf(up, sizeof(up), "%d downloads  \xc2\xb7  v%s", m->upvotes, m->version);
         tx(c.x + aw, c.y + 32, up, 13, P.sub, 0);
     } else {
@@ -803,16 +600,6 @@ static void draw_detail(R dp)
         if (w_button(br, ibl, BTN_ACCENT, !busy)) do_install(m);
         x += br.w + 6;
     }
-    if (m->source == SMM_SRC_API) {
-        char t[32];
-        int uv = is_upvoted(m->id);
-        snprintf(t, sizeof(t), "%s", uv ? "Upvoted" : "Upvote");
-        R br = rect(x, by, btn_w(t) + 14, 30);
-        if (w_button(br, t, BTN_SOLID, 1)) do_upvote(m);
-        if (uv) tx_in(br, t, 13, P.accent, 0, AL_CENTER);
-        ic_up_tri(rect(br.x + 10, br.y + 11, 8, 8), uv ? P.accent : P.text);
-        x += br.w + 6;
-    }
     if (inst || dis) {
         R br = rect(x, by, btn_w("Uninstall"), 30);
         if (w_button(br, "Uninstall", BTN_SOLID, 1)) {
@@ -821,7 +608,7 @@ static void draw_detail(R dp)
         }
         x += br.w + 6;
     }
-    const char *gh = m->source == SMM_SRC_MONKEFORGE ? "MonkeForge" : m->source == SMM_SRC_THUNDERSTORE ? "Thunderstore" : "GitHub";
+    const char *gh = m->source == SMM_SRC_MONKEFORGE ? "MonkeForge" : m->source == SMM_SRC_GEODE ? "Geode" : "Thunderstore";
     R gr = rect(x, by, btn_w(gh) + 16, 30);
     if (w_button(gr, "", BTN_SOLID, 1) && !tutorial_on && m->repo_url[0]) smm_open_url(m->repo_url);
     tx_in(rect(gr.x, gr.y, gr.w - 16, gr.h), gh, 13, P.text, 0, AL_CENTER);
@@ -858,9 +645,9 @@ void panel_mods(R r)
         }
     }
     int r_ = dlg_result(TAG_UNVERIFIED);
-    if (r_ == DR_YES && sel >= 0 && sel < view.n) queue_install(&view.v[sel]);
+    if (r_ == DR_YES && sel >= 0 && sel < view_n) queue_install(shown(sel));
     r_ = dlg_result(TAG_UNINSTALL_DEPS);
-    if (r_ == DR_YES && sel >= 0 && sel < view.n) finish_uninstall(&view.v[sel]);
+    if (r_ == DR_YES && sel >= 0 && sel < view_n) finish_uninstall(shown(sel));
 
     R top = cut_top(&r, 44);
     fill(top, 0, P.surface);
@@ -870,38 +657,27 @@ void panel_mods(R r)
     if (w_dropdown("tabdd", dd, TAB_NAMES, 4, &tab_idx, bot)) switch_tab(tab_idx);
     cut_left(&row, 6);
     char src[200];
-    if (manual_only()) snprintf(src, sizeof(src), "Source: None (manual)");
-    else if (use_mf()) snprintf(src, sizeof(src), "Source: MonkeForge");
-    else if (use_ts()) snprintf(src, sizeof(src), "Source: Thunderstore (%s)", community());
-    else snprintf(src, sizeof(src), "Source: Sev's Mod Manager");
+    int source = smm_game_source();
+    if (source == SMM_SRC_MONKEFORGE) snprintf(src, sizeof(src), "Source: MonkeForge");
+    else if (source == SMM_SRC_THUNDERSTORE) snprintf(src, sizeof(src), "Source: Thunderstore (%s)", community());
+    else if (source == SMM_SRC_GEODE) snprintf(src, sizeof(src), "Source: Geode");
+    else snprintf(src, sizeof(src), "Source: None");
     R sb = rect(row.x, row.y, btn_w(src) + 6, 38);
     if (w_button_rd(sb, src, BTN_GHOST, 1, bot)) toggle_source();
-    int login_vis = !manual_only() && !local_list();
-    R right = row;
-    R lg = rect(0, 0, 0, 0);
-    if (login_vis) lg = cut_right(&right, 70);
-    if (login_vis) cut_right(&right, 6);
-    R se = cut_right(&right, 160);
-    char lt[96];
-    if (login_pending) snprintf(lt, sizeof(lt), "%s", login_code[0] ? login_code : "...");
-    else if (token[0]) snprintf(lt, sizeof(lt), "@%s", username);
-    else snprintf(lt, sizeof(lt), "Login");
-    if (login_vis) {
-        double lw = btn_w(lt);
-        if (lw > 70) lg = rect(lg.x + lg.w - lw, lg.y, lw, lg.h), se.x -= lw - 70;
-        if (w_button_rd(lg, lt, BTN_SOLID, 1, bot)) {
-            if (token[0]) do_logout();
-            else do_login();
-        }
-    }
+    R refresh = rect(sb.x + sb.w + 4, row.y, btn_w("Refresh"), 38);
+    if (w_button_rd(refresh, "Refresh", BTN_GHOST, !job_running(&load_job), bot)) refresh_list();
+    double ew = btn_w("Install External Mod");
+    double ex_x = top.x + (top.w - ew) / 2;
+    if (ex_x < refresh.x + refresh.w + 8) ex_x = refresh.x + refresh.w + 8;
+    double sw = row.x + row.w - (ex_x + ew + 8);
+    if (sw > 160) sw = 160;
+    if (sw < 90) sw = 90;
+    R se = rect(row.x + row.w - sw, row.y, sw, row.h);
     if (w_input("search", se, search, sizeof(search), "Search mods...", 0, bot)) {
         rebuild_view();
-        char t[64];
-        snprintf(t, sizeof(t), "%d mods", view.n);
-        mods_set_status(t);
+        count_status();
     }
-    double ew = btn_w("Install External Mod");
-    R ex = rect(top.x + (top.w - ew) / 2, top.y + 8, ew, 28);
+    R ex = rect(ex_x, top.y + 8, ew, 28);
     if (w_button(ex, "Install External Mod", BTN_SOLID, 1)) install_external();
 
     int right_list = smm_settings.layout == SMM_LAYOUT_R2MODMAN;

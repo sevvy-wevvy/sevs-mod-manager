@@ -292,7 +292,7 @@ int shot_run(const char *dir)
     dlg_prompt(TAG_PACK_SAVE_NAME, "Save Current Setup", "Modpack name:", "My Setup 2026-11-15");
     save_shot(u, dir, "12-prompt");
     reset(u);
-    dlg_update_open(3);
+    dlg_update_open(5);
     save_shot(u, dir, "13-update");
     reset(u);
     app_goto_tab(TAB_MODS);
@@ -348,7 +348,6 @@ int shot_run(const char *dir)
     smm_settings.game_picker_display = SMM_PICKER_BOTH;
     reset(u);
     smm_map_del(&smm_settings.thunderstore_communities, smm_settings.game_name);
-    smm_mf_set_active(1);
     app_goto_tab(TAB_MODS);
     mods_activate();
     settle(u);

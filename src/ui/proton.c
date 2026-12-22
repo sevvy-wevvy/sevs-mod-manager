@@ -122,7 +122,7 @@ static void evaluate(int force_auto)
 {
     dirty = 0;
     snprintf(cur_path, sizeof(cur_path), "%s", smm_settings.game_path);
-    cur_appid = smm_proton_game_appid();
+    cur_appid = smm_detect_loader() == SMM_LOADER_GODOT ? 0 : smm_proton_game_appid();
     if (cur_appid <= 0) {
         cur_state = -1;
         return;

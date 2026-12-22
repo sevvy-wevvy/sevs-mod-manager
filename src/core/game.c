@@ -19,17 +19,25 @@ int smm_is_linux_proton(void)
 const char *smm_loader_dll_override(int kind)
 {
     if (kind == SMM_LOADER_GDWEAVE) return "winmm=n,b";
+    if (kind == SMM_LOADER_GEODE) return "xinput1_4=n,b";
+    if (kind == SMM_LOADER_GODOT) return "";
     return kind == SMM_LOADER_MELON ? "version=n,b" : "winhttp=n,b";
 }
 
 const char *smm_loader_proxy_dll(int kind)
 {
     if (kind == SMM_LOADER_GDWEAVE) return "winmm";
+    if (kind == SMM_LOADER_GEODE) return "xinput1_4";
+    if (kind == SMM_LOADER_GODOT) return "";
     return kind == SMM_LOADER_MELON ? "version" : "winhttp";
 }
 
 void smm_launch_option_hint(int kind, char *out, size_t n)
 {
+    if (kind == SMM_LOADER_GODOT) {
+        smm_copy(out, n, "");
+        return;
+    }
     smm_fmt(out, n, "WINEDLLOVERRIDES=\"%s\" %%command%%", smm_loader_dll_override(kind));
 }
 
@@ -65,7 +73,8 @@ int smm_game_launch(void)
     char dir[SMM_PATH];
     smm_dirname(path, dir, sizeof dir);
     if (smm_is_linux_proton()) {
-        smm_os_setenv("WINEDLLOVERRIDES", smm_loader_dll_override(smm_detect_loader()));
+        const char *override = smm_loader_dll_override(smm_detect_loader());
+        if (*override) smm_os_setenv("WINEDLLOVERRIDES", override);
         const char *argv[] = {"wine", path, NULL};
         return smm_os_launch_detached(argv, dir);
     }

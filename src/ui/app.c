@@ -19,10 +19,11 @@ typedef struct {
     volatile int state;
     SmmBuf buf;
     goome_bitmap bm;
-    Job job;
+    int used;
 } IconEntry;
 
 #define ICON_MAX 96
+#define ICON_TTL (7 * 24 * 3600)
 static IconEntry icons[ICON_MAX];
 static int n_icons;
 static volatile int icon_busy;
@@ -158,9 +159,25 @@ void app_tick(void)
 static void icon_fetch(void *p)
 {
     IconEntry *e = p;
-    if (smm_http_get(e->url, &e->buf) < 0) e->state = 3;
-    else e->state = 2;
+    int code = smm_cached_get(e->url, ICON_TTL, &e->buf);
+    __sync_synchronize();
+    e->state = code < 200 || code >= 300 ? 3 : 2;
     __sync_fetch_and_sub(&icon_busy, 1);
+}
+
+static IconEntry *icon_slot(void)
+{
+    if (n_icons < ICON_MAX) return &icons[n_icons++];
+    IconEntry *old = NULL;
+    for (int i = 0; i < ICON_MAX; i++) {
+        IconEntry *e = &icons[i];
+        if (e->state == 1 || e->used >= K.frame - 1) continue;
+        if (!old || e->used < old->used) old = e;
+    }
+    if (!old) return NULL;
+    if (old->state == 4) goome_bitmap_free(&old->bm);
+    smm_buf_free(&old->buf);
+    return old;
 }
 
 int icon_cache_get(const char *url, const goome_bitmap **out)
@@ -169,7 +186,9 @@ int icon_cache_get(const char *url, const goome_bitmap **out)
     for (int i = 0; i < n_icons; i++) {
         IconEntry *e = &icons[i];
         if (strcmp(e->url, url) != 0) continue;
+        e->used = K.frame;
         if (e->state == 2) {
+            __sync_synchronize();
             int rc = GOOME_EARG;
             if (e->buf.p) {
                 if (smm_webp_check(e->buf.p, e->buf.n)) rc = smm_webp_decode(e->buf.p, e->buf.n, &e->bm);
@@ -184,13 +203,15 @@ int icon_cache_get(const char *url, const goome_bitmap **out)
         }
         return 0;
     }
-    if (n_icons >= ICON_MAX || icon_busy >= 4) return 0;
-    IconEntry *e = &icons[n_icons++];
+    if (icon_busy >= 4) return 0;
+    IconEntry *e = icon_slot();
+    if (!e) return 0;
     memset(e, 0, sizeof(*e));
     snprintf(e->url, sizeof(e->url), "%s", url);
-    __sync_synchronize();
+    e->used = K.frame;
     e->state = 1;
     __sync_fetch_and_add(&icon_busy, 1);
+    __sync_synchronize();
     if (smm_thread_start(icon_fetch, e) < 0) icon_fetch(e);
     return 0;
 }
@@ -225,7 +246,8 @@ typedef struct {
     goome_bitmap bm;
 } ArtEntry;
 
-static ArtEntry art[16];
+#define ART_MAX 64
+static ArtEntry art[ART_MAX];
 static int n_art;
 
 static int art_square(int appid, const goome_bitmap **out)
@@ -235,7 +257,7 @@ static int art_square(int appid, const goome_bitmap **out)
             *out = &art[i].bm;
             return 1;
         }
-    if (n_art >= 16) return 0;
+    if (n_art >= ART_MAX) return 0;
     char url[200];
     snprintf(url, sizeof(url), "https://cdn.akamai.steamstatic.com/steam/apps/%d/library_600x900.jpg", appid);
     const goome_bitmap *src = NULL;
@@ -314,24 +336,7 @@ static int resolve_game_exe(const char *name, char *out, size_t n)
         return 1;
     }
     const SmmPreset *p = smm_preset_find(name);
-    if (!p) return 0;
-    for (int k = 0; k < p->n_paths; k++)
-        if (is_file(p->default_paths[k])) {
-            snprintf(out, n, "%s", p->default_paths[k]);
-            return 1;
-        }
-    const char *known = smm_map_get(&smm_settings.known_game_paths, p->name);
-    if (known && is_file(known)) {
-        snprintf(out, n, "%s", known);
-        return 1;
-    }
-    if (p->steam_app_id > 0 && p->n_paths > 0) {
-        const char *base = strrchr(p->default_paths[0], '\\');
-        if (!base) base = strrchr(p->default_paths[0], '/');
-        base = base ? base + 1 : p->default_paths[0];
-        if (smm_steam_find_game_path(p->steam_app_id, base, out, n) > 0) return 1;
-    }
-    return 0;
+    return p && smm_preset_locate(p, out, n);
 }
 
 static uint32_t *scale_icon(const unsigned *src, int sw, int sh, int side)

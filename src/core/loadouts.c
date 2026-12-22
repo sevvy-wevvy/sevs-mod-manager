@@ -34,7 +34,11 @@ static void save_snapshot(int number)
         smm_join(src, sizeof src, ud, "MelonPreferences.cfg");
         smm_join(dst, sizeof dst, dir, "MelonPreferences.cfg");
         if (smm_os_is_file(src)) smm_os_copy(src, dst);
-    } else {
+    } else if (loader == SMM_LOADER_GEODE) {
+        char cfg[SMM_PATH];
+        smm_join3(cfg, sizeof cfg, game, "geode", "config");
+        if (smm_os_is_dir(cfg)) smm_os_copy_tree(cfg, dir);
+    } else if (loader == SMM_LOADER_BEPINEX) {
         char bep[SMM_PATH], cfg[SMM_PATH];
         if (!smm_bepinex_dir(bep, sizeof bep)) return;
         smm_join(cfg, sizeof cfg, bep, "config");
@@ -63,7 +67,12 @@ static void restore_snapshot(int number)
         smm_join(ud, sizeof ud, game, "UserData");
         smm_join(dst, sizeof dst, ud, "MelonPreferences.cfg");
         smm_os_copy(src, dst);
-    } else {
+    } else if (loader == SMM_LOADER_GEODE) {
+        char cfg[SMM_PATH];
+        smm_join3(cfg, sizeof cfg, game, "geode", "config");
+        smm_os_mkdir_p(cfg);
+        smm_os_copy_tree(dir, cfg);
+    } else if (loader == SMM_LOADER_BEPINEX) {
         char bep[SMM_PATH], cfg[SMM_PATH];
         if (!smm_bepinex_dir(bep, sizeof bep)) return;
         smm_join(cfg, sizeof cfg, bep, "config");
@@ -105,18 +114,21 @@ int smm_loadout_capture(SmmLoadouts *l)
     SmmLoadout *x = add_loadout(l);
     x->number = next;
     SmmDirList d = {0};
+    const char *ext = smm_mod_ext(smm_detect_loader());
+    char off[32];
+    smm_fmt(off, sizeof off, "%s.disabled", ext);
     if (smm_os_list(dir, &d) == 0) {
         for (int i = 0; i < d.n; i++) {
             if (d.v[i].is_dir) continue;
             char stem[SMM_PATH];
             const char *fn = d.v[i].name;
-            if (smm_ends_with_nocase(fn, ".dll")) {
+            if (smm_ends_with_nocase(fn, ext)) {
                 smm_copy(stem, sizeof stem, fn);
-                stem[strlen(stem) - 4] = 0;
+                stem[strlen(stem) - strlen(ext)] = 0;
                 smm_strs_add(&x->enabled, stem);
-            } else if (smm_ends_with_nocase(fn, ".dll.disabled")) {
+            } else if (smm_ends_with_nocase(fn, off)) {
                 smm_copy(stem, sizeof stem, fn);
-                stem[strlen(stem) - 13] = 0;
+                stem[strlen(stem) - strlen(off)] = 0;
                 smm_strs_add(&x->disabled, stem);
             }
         }
@@ -149,7 +161,7 @@ int smm_loadout_apply(SmmLoadouts *l, int number)
     for (int i = 0; i < x->enabled.n; i++) {
         const char *name = x->enabled.v[i];
         char fn[300], dll[SMM_PATH], off[SMM_PATH];
-        smm_fmt(fn, sizeof fn, "%s.dll", name);
+        smm_fmt(fn, sizeof fn, "%s%s", name, smm_mod_ext(smm_detect_loader()));
         smm_join(dll, sizeof dll, dir, fn);
         smm_fmt(off, sizeof off, "%s.disabled", dll);
         if (smm_os_is_file(off)) {
@@ -165,7 +177,7 @@ int smm_loadout_apply(SmmLoadouts *l, int number)
     for (int i = 0; i < x->disabled.n; i++) {
         const char *name = x->disabled.v[i];
         char fn[300], dll[SMM_PATH], off[SMM_PATH];
-        smm_fmt(fn, sizeof fn, "%s.dll", name);
+        smm_fmt(fn, sizeof fn, "%s%s", name, smm_mod_ext(smm_detect_loader()));
         smm_join(dll, sizeof dll, dir, fn);
         smm_fmt(off, sizeof off, "%s.disabled", dll);
         if (smm_os_is_file(dll)) {

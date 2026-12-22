@@ -176,7 +176,7 @@ void smm_state_defaults(SmmSettings *s);
 void smm_settings_free(SmmSettings *s);
 void smm_set_root_override(const char *dir);
 const char *smm_root_override(void);
-int smm_demo_http(const char *url, const char *post, SmmBuf *out, int *handled);
+int smm_demo_http(const char *url, SmmBuf *out, int *handled);
 int smm_demo_download(const char *url, const char *dest, int *handled);
 int smm_config_parse_bepinex(const char *path, SmmConfigFile *file);
 int smm_demo_running_flag(int set, int val);
@@ -185,6 +185,26 @@ void smm_dir_for_loader(int kind, char *out, size_t n);
 int smm_mod_install_zip_file(const char *zip, const char *folder_name, SmmProgress *p);
 int smm_loader_install_after(int kind, const char *game_dir, SmmProgress *p, void (*wipe)(void));
 int smm_sha256_file(const char *path, char *hex_out);
+int smm_cache_fetch(const char *url, int ttl, SmmBuf *out);
+
+int smm_geode_parse_list(const char *text, size_t n, SmmMods *out, long long *total);
+int smm_geode_safe_id(const char *id);
+int smm_geode_satisfies(const char *have, const char *want);
+int smm_geode_read_mod(const char *path, char *id, size_t idn, char *version, size_t vn, SmmMap *deps);
+int smm_geode_install(const SmmMod *m, SmmProgress *p);
+int smm_geode_install_local(const char *path);
+int smm_geode_loader_install(const char *game_dir, SmmProgress *p, void (*wipe)(void));
+
+int smm_godot_is_loader_package(const char *full_name);
+int smm_godot_check_zip(const char *zip);
+int smm_godot_mod_dirs(const char *zip, SmmStrs *out);
+int smm_godot_version(const char *zip, char *out, size_t n);
+
+int smm_melon_place(const char *content, const char *key);
+int smm_melon_tracked(const char *key, int *on, int *off);
+int smm_melon_set_enabled(const char *key, int enabled);
+int smm_melon_uninstall(const char *key);
+void smm_melon_group(SmmInstalledList *l);
 
 int smm_gd_manifest_path(char *out, size_t n);
 int smm_gd_safe_id(const char *id);

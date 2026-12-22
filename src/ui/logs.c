@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "app.h"
+#include "../core/internal.h"
 
 static SmmStrs live;
 static SmmStrs archived;
@@ -134,12 +135,15 @@ void logs_game_state(int running)
         memset(&live, 0, sizeof(live));
         live_clear = 0;
         offset = 0;
+        if (smm_detect_loader() == SMM_LOADER_GEODE && log_path[0] && smm_os_is_file(log_path) && smm_os_now() - smm_os_mtime(log_path) > 30)
+            offset = smm_os_size(log_path);
         culprit_on = 0;
         if (sess_sel != 0) view_session(0);
         char t[200];
         snprintf(t, sizeof(t), "%s is running, watching its log file.", smm_settings.game_name);
         add_line(t);
-        snprintf(t, sizeof(t), log_path[0] ? "Log path: %s" : "Couldn't figure out where this game's log file should be.", log_path);
+        const char *missing = smm_detect_loader() == SMM_LOADER_GODOT ? "Logs aren't available for Godot games" : "Couldn't figure out where this game's log file should be.";
+        snprintf(t, sizeof(t), log_path[0] ? "Log path: %s" : missing, log_path);
         add_line(t);
     } else if (!running && was_running) {
         add_line("Game closed.");
@@ -156,6 +160,14 @@ void logs_tick(void)
     long now = (long)goome_now_ms();
     if (now - last_poll < 1000) return;
     last_poll = now;
+    if (smm_detect_loader() == SMM_LOADER_GEODE) {
+        char newest[SMM_PATH] = "";
+        smm_log_path(newest, sizeof(newest));
+        if (newest[0] && strcmp(newest, log_path) != 0) {
+            snprintf(log_path, sizeof(log_path), "%s", newest);
+            offset = 0;
+        }
+    }
     int before = live.n;
     smm_log_read_from(log_path, (long long *)&offset, &live);
     if (live.n != before && viewing_live) update_culprit();

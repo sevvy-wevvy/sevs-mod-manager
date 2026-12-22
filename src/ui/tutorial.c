@@ -13,7 +13,7 @@ static const char *const BODY[STEPS] = {
     "Quick tour of the app, it takes a minute.",
     "These tabs are your main navigation. Mods for browsing and installing, Installed for managing what is on your system, Modpacks for saving and sharing setups, Config for tweaking settings, Logs for watching your game, and Settings for everything else.",
     "This launches your game. Once you have some mods set up, click here anytime to play.",
-    "Mods cannot run on their own. They need a mod loader, BepInEx or MelonLoader, installed first. Sev's Mod Manager figures out which one your game needs and installs it automatically the first time you install a mod.",
+    "Mods cannot run on their own. They need a mod loader, like BepInEx, MelonLoader or Geode, installed first. Sev's Mod Manager figures out which one your game needs and installs it automatically the first time you install a mod.",
     "Go ahead and click the Mods tab above.",
     "This is the real Mods screen with a sample entry dropped in. Click Install and watch the progress bar, that is exactly what a real install looks like. Nothing actually downloads here.",
     "Now click the Installed tab above.",

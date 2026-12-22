@@ -22,10 +22,12 @@ static int starting, running;
 static long launched_at, last_poll, starting_since;
 static int menu_open;
 static int menu_frame;
-static char menu_names[24][128];
-static char menu_paths[24][1024];
+#define MENU_MAX 64
+static char menu_names[MENU_MAX][128];
+static char menu_paths[MENU_MAX][1024];
 static int menu_n;
-static int menu_disabled[24];
+static int menu_disabled[MENU_MAX];
+static Scroll menu_scroll;
 static R menu_anchor;
 static int menu_up;
 static int light_hover[3];
@@ -49,34 +51,21 @@ void play_state(int *s, int *r)
 static void build_menu(void)
 {
     menu_n = 0;
-    for (int i = 0; i < smm_preset_count() && menu_n < 24; i++) {
+    menu_scroll.off = 0;
+    for (int i = 0; i < smm_preset_count() && menu_n < MENU_MAX; i++) {
         const SmmPreset *p = smm_preset_at(i);
         if (strcmp(p->name, "Custom") == 0) continue;
-        const char *path = NULL;
-        for (int k = 0; k < p->n_paths; k++)
-            if (file_exists(p->default_paths[k])) {
-                path = p->default_paths[k];
-                break;
-            }
-        if (!path) {
-            const char *known = smm_map_get(&smm_settings.known_game_paths, p->name);
-            if (known && file_exists(known)) path = known;
+        char found[1024];
+        if (!smm_preset_locate(p, found, sizeof(found))) {
+            if (strcasecmp(p->name, smm_settings.game_name) != 0 || !file_exists(smm_settings.game_path)) continue;
+            snprintf(found, sizeof(found), "%s", smm_settings.game_path);
         }
-        char steam_path[1024];
-        if (!path && p->steam_app_id > 0 && p->n_paths > 0) {
-            const char *base = strrchr(p->default_paths[0], '\\');
-            if (!base) base = strrchr(p->default_paths[0], '/');
-            base = base ? base + 1 : p->default_paths[0];
-            if (smm_steam_find_game_path(p->steam_app_id, base, steam_path, sizeof(steam_path)) > 0) path = steam_path;
-        }
-        if (!path && strcasecmp(p->name, smm_settings.game_name) == 0 && file_exists(smm_settings.game_path)) path = smm_settings.game_path;
-        if (!path) continue;
         snprintf(menu_names[menu_n], 128, "%s", p->name);
-        snprintf(menu_paths[menu_n], 1024, "%s", path);
+        snprintf(menu_paths[menu_n], 1024, "%s", found);
         menu_disabled[menu_n] = strcasecmp(p->name, smm_settings.game_name) == 0;
         menu_n++;
     }
-    for (int i = 0; i < smm_settings.custom_games.n && menu_n < 24; i++) {
+    for (int i = 0; i < smm_settings.custom_games.n && menu_n < MENU_MAX; i++) {
         if (!file_exists(smm_settings.custom_games.v[i])) continue;
         snprintf(menu_names[menu_n], 128, "%s", smm_settings.custom_games.k[i]);
         snprintf(menu_paths[menu_n], 1024, "%s", smm_settings.custom_games.v[i]);
@@ -100,7 +89,9 @@ static void menu_overlay(void)
 {
     if (!menu_open) return;
     double ih = 30, w = 220;
-    double h = (menu_n ? menu_n : 1) * ih + 8;
+    double full = (menu_n ? menu_n : 1) * ih;
+    double room = menu_up ? menu_anchor.y - 16 : K.h - menu_anchor.y - menu_anchor.h - 16;
+    double h = (full + 8 > room ? room : full + 8);
     R b = rect(menu_anchor.x + menu_anchor.w - w, menu_anchor.y + menu_anchor.h + 4, w, h);
     if (menu_up) b = rect(menu_anchor.x + 8, menu_anchor.y - h - 4, w, h);
     int saved = K.blocked;
@@ -109,8 +100,11 @@ static void menu_overlay(void)
     fill(b, 8, col_lighten(P.surface, 6));
     stroke(inset(b, 0.5), 8, 1, P.border);
     if (!menu_n) tx_in(rect(b.x + 12, b.y + 4, b.w - 24, ih), "No other games set up yet", 13, P.sub, 0, AL_LEFT);
+    R inner = rect(b.x, b.y + 4, b.w, b.h - 8);
+    sc_begin(&menu_scroll, inner, menu_n * ih);
     for (int i = 0; i < menu_n; i++) {
-        R ir = rect(b.x + 4, b.y + 4 + i * ih, b.w - 8, ih);
+        R ir = rect(b.x + 4, inner.y + i * ih - menu_scroll.off, b.w - 8, ih);
+        if (ir.y + ih < inner.y || ir.y > inner.y + inner.h) continue;
         int hov = !menu_disabled[i] && ui_hover(ir);
         if (hov) fill(ir, 6, P.alt), ui_cursor(GOOME_CURSOR_HAND);
         draw_game_dot(rect(ir.x + 8, ir.y + 4, 22, 22), menu_names[i], menu_paths[i]);
@@ -120,6 +114,7 @@ static void menu_overlay(void)
             menu_open = 0;
         }
     }
+    sc_end(&menu_scroll, inner, menu_n * ih);
     if (K.pressed && !inside(b, K.mx, K.my) && K.frame != menu_frame) menu_open = 0;
     K.blocked = saved;
 }
