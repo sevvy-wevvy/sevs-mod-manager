@@ -119,7 +119,7 @@ void panel_loadouts(R r)
     vline(left.x + left.w - 1, left.y, left.y + left.h, col_rgb(55, 55, 55));
     R lv = rect(left.x, left.y, left.w - 1, left.h);
     fill(lv, 0, P.bg);
-    double rh = 52;
+    double rh = row_h(52, 30);
     sc_begin(&lscroll, lv, loads.n * rh);
     for (int i = 0; i < loads.n; i++) {
         R row = rect(lv.x, lv.y + i * rh - lscroll.off, lv.w, rh);
@@ -130,10 +130,14 @@ void panel_loadouts(R r)
         fill(card, 8, i == sel ? hi : P.surface);
         char d[200];
         display(&loads.v[i], d, sizeof(d));
-        tx_fit(rect(card.x + 10, card.y + 4, card.w - 20, 20), d, 13.3, P.text, 1, AL_LEFT);
+        int thin = rh < 40;
+        tx_fit(rect(card.x + 10, thin ? card.y + 2 : card.y + 4, card.w - (thin ? 70 : 20), 20), d, 13.3, P.text, 1, AL_LEFT);
         char sub[100];
         snprintf(sub, sizeof(sub), "%d on \xc2\xb7 %d off \xc2\xb7 %d missing", loads.v[i].enabled.n, loads.v[i].disabled.n, loads.v[i].missing.n);
-        tx(card.x + 10, card.y + 26, sub, 10.7, P.sub, 0);
+        if (thin) {
+            snprintf(sub, sizeof(sub), "%d on", loads.v[i].enabled.n);
+            tx_in(rect(card.x, card.y, card.w - 8, card.h), sub, 10.7, P.sub, 0, AL_RIGHT);
+        } else tx(card.x + 10, card.y + card.h - 20, sub, 10.7, P.sub, 0);
         if (ui_click(card)) {
             save_name();
             sel = i;

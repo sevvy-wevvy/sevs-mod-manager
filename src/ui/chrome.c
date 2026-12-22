@@ -13,6 +13,10 @@
 #define R2_TOP 30
 #define MONKE_TITLE_H 30
 #define MONKE_TAB_H 38
+#define COMPACT_TOP 30
+#define COMPACT_W 52
+#define BIG_TITLE_H 52
+#define BIG_TAB_H 68
 
 static const char *const NAV[TAB_COUNT] = {"Mods", "Installed", "Logs", "Loadouts", "Modpacks", "Config", "Settings"};
 
@@ -88,7 +92,7 @@ static void quick_switch(const char *path, const char *name)
 static void menu_overlay(void)
 {
     if (!menu_open) return;
-    double ih = 30, w = 220;
+    double ih = row_h(30, 30), w = 220 * K.fs;
     double full = (menu_n ? menu_n : 1) * ih;
     double room = menu_up ? menu_anchor.y - 16 : K.h - menu_anchor.y - menu_anchor.h - 16;
     double h = (full + 8 > room ? room : full + 8);
@@ -107,7 +111,7 @@ static void menu_overlay(void)
         if (ir.y + ih < inner.y || ir.y > inner.y + inner.h) continue;
         int hov = !menu_disabled[i] && ui_hover(ir);
         if (hov) fill(ir, 6, P.alt), ui_cursor(GOOME_CURSOR_HAND);
-        draw_game_dot(rect(ir.x + 8, ir.y + 4, 22, 22), menu_names[i], menu_paths[i]);
+        draw_game_dot(rect(ir.x + 8, ir.y + (ih - 22) / 2, 22, 22), menu_names[i], menu_paths[i]);
         tx_fit(rect(ir.x + 38, ir.y, ir.w - 48, ir.h), menu_names[i], 13, menu_disabled[i] ? P.sub : P.text, 0, AL_LEFT);
         if (hov && ui_click(ir)) {
             quick_switch(menu_paths[i], menu_names[i]);
@@ -167,19 +171,23 @@ static void draw_play(R r)
     uint32_t tint = starting ? col_rgb(52, 120, 246) : running ? col_rgb(220, 60, 60) : col_rgb(60, 190, 100);
     uint32_t f = col_lerp(P.alt, tint, 0.3), h = col_lerp(P.alt, tint, 0.45);
     const char *label = starting ? "Starting..." : running ? "Stop" : "Play";
+    int big = layout() == SMM_LAYOUT_BIG, small = r.w < 60;
+    if (big) f = col_lerp(P.alt, tint, 0.65), h = col_lerp(P.alt, tint, 0.85);
     int hov = ui_hover(r);
     if (hov) ui_cursor(GOOME_CURSOR_HAND);
-    fill(r, 8, hov ? h : f);
+    fill(r, big ? 12 : 8, hov ? h : f);
     if (layout() == SMM_LAYOUT_MONKE) stroke(inset(r, 1), 0, 2, hov ? tint : col_lerp(P.border, tint, 0.5));
-    double tw = tx_w(label, 12, 1), iw = starting ? 0 : 10;
-    double x = r.x + (r.w - tw - (iw ? iw + 7 : 0)) / 2;
-    if (!starting) {
-        R ir = rect(x, r.y + (r.h - 10) / 2, 10, 10);
+    double size = big ? 17 : 12, gs = big ? 16 : small ? 14 : 10;
+    double tw = small ? 0 : tx_w(label, size, 1), iw = starting && !small ? 0 : gs;
+    double x = r.x + (r.w - tw - (iw && tw ? iw + 7 : iw)) / 2;
+    if (iw) {
+        R ir = rect(x, r.y + (r.h - gs) / 2, gs, gs);
         if (running) ic_stop(inset(ir, 0.5), P.text);
-        else ic_play(rect(ir.x + 1, ir.y - 0.5, 9, 11), P.text);
+        else ic_play(rect(ir.x + 1, ir.y - 0.5, gs - 1, gs + 1), starting ? P.sub : P.text);
         x += iw + 7;
     }
-    tx(x, r.y + (r.h - tx_h(12)) / 2, label, 12, P.text, 1);
+    if (!small) tx(x, r.y + (r.h - tx_h(size)) / 2, label, size, P.text, 1);
+    else w_tooltip(r, label);
     if (ui_click(r)) on_play();
 }
 
@@ -201,26 +209,36 @@ typedef struct {
     R title, tabs, side, body, status;
 } Frame;
 
+static int side_width(int lay)
+{
+    return lay == SMM_LAYOUT_R2MODMAN ? SIDE_W : lay == SMM_LAYOUT_COMPACT ? COMPACT_W : 0;
+}
+
 static Frame frame(void)
 {
     Frame f;
     memset(&f, 0, sizeof(f));
     int lay = layout();
+    f.status = rect(0, K.h - STATUS_H, K.w, STATUS_H);
     if (lay == SMM_LAYOUT_R2MODMAN) {
         f.side = rect(0, 0, SIDE_W, K.h);
         f.title = rect(0, 0, SIDE_W, R2_TOP);
         f.status = rect(SIDE_W, K.h - STATUS_H, K.w - SIDE_W, STATUS_H);
         f.body = rect(SIDE_W, 0, K.w - SIDE_W, K.h - STATUS_H);
-    } else if (lay == SMM_LAYOUT_MONKE) {
-        f.title = rect(0, 0, K.w, MONKE_TITLE_H);
-        f.tabs = rect(0, MONKE_TITLE_H, K.w, MONKE_TAB_H);
-        f.status = rect(0, K.h - STATUS_H, K.w, STATUS_H);
-        f.body = rect(0, MONKE_TITLE_H + MONKE_TAB_H + 1, K.w, K.h - MONKE_TITLE_H - MONKE_TAB_H - 1 - STATUS_H);
+    } else if (lay == SMM_LAYOUT_COMPACT) {
+        f.title = rect(0, 0, K.w, COMPACT_TOP);
+        f.side = rect(0, COMPACT_TOP, COMPACT_W, K.h - COMPACT_TOP - STATUS_H);
+        f.body = rect(COMPACT_W, COMPACT_TOP, K.w - COMPACT_W, K.h - COMPACT_TOP - STATUS_H);
+    } else if (lay == SMM_LAYOUT_BIG) {
+        f.title = rect(0, 0, K.w, BIG_TITLE_H);
+        f.tabs = rect(0, K.h - STATUS_H - BIG_TAB_H, K.w, BIG_TAB_H);
+        f.body = rect(0, BIG_TITLE_H + 1, K.w, K.h - BIG_TITLE_H - BIG_TAB_H - 2 - STATUS_H);
     } else {
-        f.title = rect(0, 0, K.w, TITLE_H);
-        f.tabs = rect(0, TITLE_H, K.w, TAB_H);
-        f.status = rect(0, K.h - STATUS_H, K.w, STATUS_H);
-        f.body = rect(0, TITLE_H + TAB_H + 1, K.w, K.h - TITLE_H - TAB_H - 1 - STATUS_H);
+        int mk = lay == SMM_LAYOUT_MONKE;
+        double th = mk ? MONKE_TITLE_H : TITLE_H, nh = mk ? MONKE_TAB_H : TAB_H;
+        f.title = rect(0, 0, K.w, th);
+        f.tabs = rect(0, th, K.w, nh);
+        f.body = rect(0, th + nh + 1, K.w, K.h - th - nh - 1 - STATUS_H);
     }
     return f;
 }
@@ -242,38 +260,49 @@ static void drag_zone(R drag)
     if (K.dbl && ui_hover(drag)) goome_window_state(K.g, K.maximized ? GOOME_STATE_NORMAL : GOOME_STATE_MAXIMIZED);
 }
 
+static void toggle_menu(R anchor, int up)
+{
+    if (menu_open) menu_open = 0;
+    else build_menu(), menu_open = 1, menu_up = up, menu_anchor = anchor, menu_frame = K.frame;
+}
+
 static void draw_title(R r, int rounded)
 {
+    int lay = layout();
     fill_rd(r, (goome_radii){rounded ? WIN_RAD : 0, rounded ? WIN_RAD : 0, 0, 0}, P.surface);
-    lights(r);
+    lights(rect(r.x, r.y + (lay == SMM_LAYOUT_COMPACT ? -4 : lay == SMM_LAYOUT_BIG ? 6 : 0), r.w, r.h));
     tx_in(r, "Sev's Mod Manager", 13, P.text, 0, AL_CENTER);
 
-    R box = rect(r.x + r.w - 200, r.y, 200, r.h);
-    R iconbox = cut_right(&box, 32);
+    double sw = lay == SMM_LAYOUT_BIG ? 280 : 200;
+    R box = rect(r.x + r.w - sw, r.y, sw, r.h);
+    R iconbox = cut_right(&box, lay == SMM_LAYOUT_BIG ? 46 : 32);
+    double side = lay == SMM_LAYOUT_BIG ? 28 : 20;
     int has = app_has_game();
-    if (has) draw_game_dot(rect(iconbox.x + 6, r.y + (r.h - 20) / 2, 20, 20), smm_settings.game_name, smm_settings.game_path);
+    if (has) draw_game_dot(rect(iconbox.x + 6, r.y + (r.h - side) / 2, side, side), smm_settings.game_name, smm_settings.game_path);
     char label[160];
     snprintf(label, sizeof(label), "%s", has ? smm_settings.game_name : "No game selected");
     R lr = rect(box.x, box.y, box.w - 8, box.h);
     tx_fit(lr, label, 11.3, P.sub, 0, AL_RIGHT);
-    R hit = rect(box.x, r.y, 200, r.h);
+    R hit = rect(box.x, r.y, sw, r.h);
     if (ui_hover(hit)) ui_cursor(GOOME_CURSOR_HAND);
-    if (ui_click(hit)) {
-        if (menu_open) menu_open = 0;
-        else build_menu(), menu_open = 1, menu_up = 0, menu_anchor = hit, menu_frame = K.frame;
-    }
+    if (ui_click(hit)) toggle_menu(hit, 0);
 
-    drag_zone(rect(r.x + 78, r.y, r.w - 78 - 200, r.h));
+    drag_zone(rect(r.x + 78, r.y, r.w - 78 - sw, r.h));
 }
 
 static R nav_rect(R strip, int i)
 {
     if (layout() == SMM_LAYOUT_MONKE) return rect(strip.x + 6 + i * 90, strip.y, 90, strip.h);
+    if (layout() == SMM_LAYOUT_BIG) {
+        double w = floor((strip.w - 184) / TAB_COUNT);
+        return rect(strip.x + 8 + i * w, strip.y + 6, w - 4, strip.h - 12);
+    }
     return rect(strip.x + 8 + i * 90, strip.y + 3, 90, 32);
 }
 
 static R side_nav_rect(int i)
 {
+    if (layout() == SMM_LAYOUT_COMPACT) return rect(6, COMPACT_TOP + 8 + i * 44, COMPACT_W - 12, 40);
     return rect(8, R2_TOP + 10 + i * 38, SIDE_W - 16, 36);
 }
 
@@ -293,18 +322,68 @@ static void nav_click(int i)
     if (!tutorial_active() || i == TAB_MODS || i == TAB_INSTALLED) app_goto_tab(i);
 }
 
+static void nav_icon(int i, R r, uint32_t c)
+{
+    double x = r.x, y = r.y, w = r.w;
+    double u = w / 18;
+    switch (i) {
+    case TAB_MODS:
+        for (int k = 0; k < 4; k++) goome_draw_round_rect(K.c, x + (k % 2) * 10 * u, y + (k / 2) * 10 * u, 8 * u, 8 * u, 2, c);
+        break;
+    case TAB_INSTALLED:
+        goome_draw_line(K.c, x + 9 * u, y + u, x + 9 * u, y + 11 * u, 2 * u, c);
+        goome_draw_line(K.c, x + 4 * u, y + 7 * u, x + 9 * u, y + 12 * u, 2 * u, c);
+        goome_draw_line(K.c, x + 14 * u, y + 7 * u, x + 9 * u, y + 12 * u, 2 * u, c);
+        goome_draw_line(K.c, x + u, y + 16 * u, x + 17 * u, y + 16 * u, 2 * u, c);
+        break;
+    case TAB_LOGS:
+        for (int k = 0; k < 4; k++) goome_draw_rect(K.c, x + u, y + (2 + k * 4.4) * u, (k % 2 ? 11 : 16) * u, 1.8 * u, c);
+        break;
+    case TAB_LOADOUTS:
+        goome_draw_triangle(K.c, x + 9 * u, y, x, y + 5 * u, x + 18 * u, y + 5 * u, c);
+        goome_draw_triangle(K.c, x + 9 * u, y + 10 * u, x, y + 5 * u, x + 18 * u, y + 5 * u, c);
+        for (int k = 0; k < 2; k++) {
+            goome_draw_line(K.c, x + u, y + (10 + k * 4) * u, x + 9 * u, y + (14 + k * 4) * u, 1.6 * u, c);
+            goome_draw_line(K.c, x + 17 * u, y + (10 + k * 4) * u, x + 9 * u, y + (14 + k * 4) * u, 1.6 * u, c);
+        }
+        break;
+    case TAB_MODPACKS:
+        goome_draw_round_rect(K.c, x, y + u, 18 * u, 5 * u, 1.5, c);
+        goome_draw_rrect_line(K.c, x + 1.5 * u, y + 7 * u, 15 * u, 10 * u, goome_radius(1.5), 1.8 * u, c);
+        goome_draw_rect(K.c, x + 6 * u, y + 9.5 * u, 6 * u, 2 * u, c);
+        break;
+    case TAB_CONFIG:
+        for (int k = 0; k < 3; k++) {
+            goome_draw_rect(K.c, x, y + (3 + k * 6) * u, 18 * u, 1.6 * u, c);
+            goome_draw_circle(K.c, x + (k == 1 ? 12 : 5) * u, y + (3.8 + k * 6) * u, 2.8 * u, c);
+        }
+        break;
+    default:
+        goome_draw_ring(K.c, x + 9 * u, y + 9 * u, 5 * u, 3 * u, c);
+        for (int k = 0; k < 8; k++) {
+            double a = k * 0.785398;
+            goome_draw_line(K.c, x + (9 + 6 * cos(a)) * u, y + (9 + 6 * sin(a)) * u, x + (9 + 8.5 * cos(a)) * u, y + (9 + 8.5 * sin(a)) * u, 2.4 * u, c);
+        }
+        break;
+    }
+}
+
 static void draw_tabs(R r)
 {
     int lay = layout();
-    int mk = lay == SMM_LAYOUT_MONKE;
+    int mk = lay == SMM_LAYOUT_MONKE, big = lay == SMM_LAYOUT_BIG;
     fill(r, 0, P.surface);
     int cur = app_tab();
     for (int i = 0; i < TAB_COUNT; i++) {
         R b = nav_rect(r, i);
         int hov = ui_hover(b);
-        if (hov) fill(b, 8, P.alt), ui_cursor(GOOME_CURSOR_HAND);
+        if (hov || (big && i == cur)) fill(b, 8, P.alt);
+        if (hov) ui_cursor(GOOME_CURSOR_HAND);
         if (mk) stroke(inset(b, 1), 0, 2, P.border);
-        tx_in(b, NAV[i], 13, P.text, i == cur, AL_CENTER);
+        if (big) {
+            nav_icon(i, rect(b.x + (b.w - 20) / 2, b.y + 8, 20, 20), i == cur ? P.text : P.sub);
+            tx_fit(rect(b.x + 2, b.y + 31, b.w - 4, 22), NAV[i], 12.5, i == cur ? P.text : P.sub, i == cur, AL_CENTER);
+        } else tx_in(b, NAV[i], 13, P.text, i == cur, AL_CENTER);
         nav_click(i);
     }
     R cb = nav_rect(r, cur);
@@ -315,7 +394,25 @@ static void draw_tabs(R r)
     ul_w += (ul_tw - ul_w) * 0.28;
     if (fabs(ul_x - ul_tx) > 0.4 || fabs(ul_w - ul_tw) > 0.4) K.animating = 1;
     else ul_x = ul_tx, ul_w = ul_tw;
-    fill(rect(r.x + ul_x, r.y + r.h - 4, ul_w, 3), 2, P.accent);
+    fill(rect(r.x + ul_x, big ? r.y + 1 : r.y + r.h - 4, ul_w, 3), 2, P.accent);
+    draw_play(play_rect());
+}
+
+static void draw_rail(Frame f)
+{
+    fill(f.side, 0, P.surface);
+    vline(f.side.x + f.side.w - 1, f.side.y, f.side.y + f.side.h, P.border);
+    int cur = app_tab();
+    for (int i = 0; i < TAB_COUNT; i++) {
+        R b = side_nav_rect(i);
+        int hov = ui_hover(b);
+        if (i == cur) fill(b, 10, P.accent);
+        else if (hov) fill(b, 10, P.alt);
+        if (hov) ui_cursor(GOOME_CURSOR_HAND);
+        nav_icon(i, rect(b.x + (b.w - 18) / 2, b.y + (b.h - 18) / 2, 18, 18), i == cur ? P.accent_text : hov ? P.text : P.sub);
+        w_tooltip(b, NAV[i]);
+        nav_click(i);
+    }
     draw_play(play_rect());
 }
 
@@ -340,15 +437,13 @@ static void draw_sidebar(Frame f)
     if (has) draw_game_dot(rect(12, g.y + 8, 32, 32), smm_settings.game_name, smm_settings.game_path);
     tx_fit(rect(52, g.y, SIDE_W - 60, g.h), has ? smm_settings.game_name : "No game selected", 11.3, P.text, 0, AL_LEFT);
     if (ui_hover(g)) ui_cursor(GOOME_CURSOR_HAND);
-    if (ui_click(g)) {
-        if (menu_open) menu_open = 0;
-        else build_menu(), menu_open = 1, menu_up = 1, menu_anchor = g, menu_frame = K.frame;
-    }
+    if (ui_click(g)) toggle_menu(g, 1);
 }
 
 R tab_rect(int i)
 {
-    if (layout() == SMM_LAYOUT_R2MODMAN) return side_nav_rect(i);
+    int lay = layout();
+    if (lay == SMM_LAYOUT_R2MODMAN || lay == SMM_LAYOUT_COMPACT) return side_nav_rect(i);
     return nav_rect(frame().tabs, i);
 }
 
@@ -356,6 +451,8 @@ R play_rect(void)
 {
     int lay = layout();
     if (lay == SMM_LAYOUT_R2MODMAN) return side_play_rect();
+    if (lay == SMM_LAYOUT_COMPACT) return rect(6, K.h - STATUS_H - 48, COMPACT_W - 12, 40);
+    if (lay == SMM_LAYOUT_BIG) return rect(K.w - 168, K.h - STATUS_H - BIG_TAB_H + 8, 156, BIG_TAB_H - 16);
     if (lay == SMM_LAYOUT_MONKE) return rect(K.w - 130 + 8, MONKE_TITLE_H, 114, MONKE_TAB_H);
     return rect(K.w - 130 + 8, TITLE_H + 3, 114, 32);
 }
@@ -365,8 +462,8 @@ void chrome_layout_changed(int from, int to)
     ul_init = 0;
     menu_open = 0;
     if (!K.windowed || K.maximized) return;
-    int add = (to == SMM_LAYOUT_R2MODMAN) - (from == SMM_LAYOUT_R2MODMAN);
-    if (add) goome_window_size(K.g, (int)K.w + add * SIDE_W, (int)K.h);
+    int add = side_width(to) - side_width(from);
+    if (add) goome_window_size(K.g, (int)K.w + add, (int)K.h);
 }
 
 static void draw_status(R r, int rounded, int grip)
@@ -408,10 +505,11 @@ void chrome_draw(void)
     int lay = layout();
     if (last_layout >= 0 && last_layout != lay) chrome_layout_changed(last_layout, lay);
     last_layout = lay;
-    K.square = lay != SMM_LAYOUT_SMM;
+    K.square = lay == SMM_LAYOUT_R2MODMAN || lay == SMM_LAYOUT_MONKE;
+    K.fs = lay == SMM_LAYOUT_BIG ? 1.18 : 1;
     int st = goome_window_get_state(K.g);
     K.maximized = st == GOOME_STATE_MAXIMIZED || st == GOOME_STATE_FULLSCREEN;
-    int rounded = !K.maximized && lay == SMM_LAYOUT_SMM;
+    int rounded = !K.maximized && !K.square;
     goome_erase(K.c, 0, 0, K.w, K.h);
     fill(rect(0, 0, K.w, K.h), rounded ? WIN_RAD : 0, P.bg);
 
@@ -425,10 +523,14 @@ void chrome_draw(void)
     if (menu_open && !w_dropdown_open()) K.blocked = 1;
     if (lay == SMM_LAYOUT_R2MODMAN) {
         draw_sidebar(f);
+    } else if (lay == SMM_LAYOUT_COMPACT) {
+        draw_title(f.title, rounded);
+        draw_rail(f);
     } else {
         draw_title(f.title, rounded);
         draw_tabs(f.tabs);
-        hline(0, K.w, f.tabs.y + f.tabs.h, P.border);
+        if (lay == SMM_LAYOUT_BIG) hline(0, K.w, f.title.h, P.border);
+        hline(0, K.w, lay == SMM_LAYOUT_BIG ? f.tabs.y - 1 : f.tabs.y + f.tabs.h, P.border);
     }
     switch (app_tab()) {
     case TAB_MODS: panel_mods(f.body); break;
@@ -439,12 +541,15 @@ void chrome_draw(void)
     case TAB_CONFIG: panel_config(f.body); break;
     case TAB_SETTINGS: panel_settings(f.body); break;
     }
-    draw_status(f.status, rounded, lay == SMM_LAYOUT_SMM);
+    draw_status(f.status, rounded, !K.square);
     K.blocked = saved;
     if (!blocked_all) edge_resize();
     menu_overlay();
     w_dropdown_overlay();
+    double fs = K.fs;
+    K.fs = 1;
     dlg_draw();
     tutorial_draw();
+    K.fs = fs;
     w_tooltip_overlay();
 }

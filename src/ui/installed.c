@@ -168,7 +168,13 @@ void panel_installed(R r)
     for (int i = 0; i < l->n; i++)
         if (smm_installed_update_available(&l->v[i])) upd++;
 
-    R bar = cut_top(&r, 44);
+    const char *open_label = smm_detect_loader() != SMM_LOADER_BEPINEX ? "Open Mods" : "Open Plugins";
+    char clash[40];
+    snprintf(clash, sizeof(clash), "%d Conflict%s", conflicts.n, conflicts.n == 1 ? "" : "s");
+    double left_w = tb_width("Refresh", 1) + 6 + (upd > 0 ? tb_width("Update All", 0) + 6 : 0) + (conflicts.n > 0 ? tb_width(clash, 0) + 6 : 0);
+    double right_w = tb_width("Uninstall All", 0) + tb_width("Disable All Mods", 0) + tb_width("Enable All Mods", 0) + tb_width(open_label, 2) + 24;
+    int two = left_w + right_w + 186 + 16 > r.w;
+    R bar = cut_top(&r, two ? 84 : 44);
     fill(bar, 0, P.surface);
     double y = bar.y;
     double x = bar.x + 8;
@@ -182,10 +188,7 @@ void panel_installed(R r)
         tb_style = BTN_GHOST;
     }
     if (conflicts.n > 0) {
-        char t[40];
-        snprintf(t, sizeof(t), "%d Conflict%s", conflicts.n, conflicts.n == 1 ? "" : "s");
-        double wx = x;
-        if (tb_button(&x, y, t, 1, 0)) {
+        if (tb_button(&x, y, clash, 1, 0)) {
             char msg[1200] = "";
             for (int i = 0; i < conflicts.n; i++) {
                 strncat(msg, conflicts.v[i], sizeof(msg) - strlen(msg) - 1);
@@ -193,18 +196,18 @@ void panel_installed(R r)
             }
             dlg_message(TAG_CONFLICTS, "Possible Mod Conflicts", msg, DB_OK, DI_WARN);
         }
-        (void)wx;
     }
     goome_radii bot = {0, 0, 8, 8};
     double rx = bar.x + bar.w - 8;
     R se = rect(rx - 180, bar.y, 180, 38);
     w_input("isearch", se, search, sizeof(search), "Search installed...", 0, bot);
     rx -= 186;
+    if (two) rx = bar.x + bar.w - 8, y += 40;
     int act = -1;
     if (tb_button_right(&rx, y, "Uninstall All", 1, 0)) act = 3;
     if (tb_button_right(&rx, y, "Disable All Mods", 1, 0)) act = 2;
     if (tb_button_right(&rx, y, "Enable All Mods", 1, 0)) act = 1;
-    if (tb_button_right(&rx, y, smm_detect_loader() != SMM_LOADER_BEPINEX ? "Open Mods" : "Open Plugins", 1, 2)) act = 0;
+    if (tb_button_right(&rx, y, open_label, 1, 2)) act = 0;
     if (act == 0) {
         char d[SMM_PATH];
         if (smm_mods_install_dir(d, sizeof(d)) >= 0) smm_open_path(d);
@@ -233,15 +236,16 @@ void panel_installed(R r)
     R head = cut_top(&card, 26);
     fill(head, 0, P.alt);
     hline(head.x, head.x + head.w, head.y + head.h - 1, P.border);
-    double used = COL_STATUS + COL_VERSION + COL_SIZE + COL_ICON * 2;
+    double cst = COL_STATUS * K.fs, cver = COL_VERSION * K.fs, csize = COL_SIZE * K.fs, cico = row_h(COL_ICON, COL_ICON);
+    double used = cst + cver + csize + cico * 2;
     double cn = card.w - used;
     double cx[7];
     cx[0] = card.x;
     cx[1] = cx[0] + cn;
-    cx[2] = cx[1] + COL_STATUS;
-    cx[3] = cx[2] + COL_VERSION;
-    cx[4] = cx[3] + COL_SIZE;
-    cx[5] = cx[4] + COL_ICON;
+    cx[2] = cx[1] + cst;
+    cx[3] = cx[2] + cver;
+    cx[4] = cx[3] + csize;
+    cx[5] = cx[4] + cico;
     const char *hn[4] = {"Name", "Status", "Version", "Size"};
     for (int i = 0; i < 4; i++) tx_in(rect(cx[i] + 6, head.y, 150, head.h), hn[i], 12, P.sub, 0, AL_LEFT);
 
@@ -265,7 +269,7 @@ void panel_installed(R r)
         w->tut = 0;
         w->idx = i;
     }
-    double rh = 30;
+    double rh = row_h(30, 23);
     sc_begin(&scroll, card, n * rh);
     for (int i = 0; i < n; i++) {
         R row = rect(card.x, card.y + i * rh - scroll.off, card.w, rh);
@@ -276,11 +280,11 @@ void panel_installed(R r)
         uint32_t hi = col_dark(P.bg) ? col_lighten(P.alt, 22) : col_darken(P.alt, 22);
         if (i == sel) fill(rect(row.x + 2, row.y + 1, row.w - 4, row.h - 2), 6, hi);
         else if (hov) fill(rect(row.x + 2, row.y + 1, row.w - 4, row.h - 2), 6, col_alpha(hi, 80));
-        R tg = rect(cx[4], row.y, COL_ICON, rh);
-        R dl = rect(cx[5], row.y, COL_ICON, rh);
+        R tg = rect(cx[4], row.y, cico, rh);
+        R dl = rect(cx[5], row.y, cico, rh);
         if (ui_click(row) && !inside(tg, K.mx, K.my) && !inside(dl, K.mx, K.my)) sel = i;
         tx_fit(rect(cx[0] + 6, row.y, cn - 10, rh), w->name, 12, P.text, 0, AL_LEFT);
-        tx_in(rect(cx[1] + 6, row.y, COL_STATUS, rh), w->enabled ? "Enabled" : "Disabled", 12, w->enabled ? col_rgb(39, 201, 63) : col_rgb(255, 95, 86), 0, AL_LEFT);
+        tx_in(rect(cx[1] + 6, row.y, cst, rh), w->enabled ? "Enabled" : "Disabled", 12, w->enabled ? col_rgb(39, 201, 63) : col_rgb(255, 95, 86), 0, AL_LEFT);
         char ver[120] = "-";
         if (w->upd) {
             const char *a = l->v[w->idx].known_version, *b = l->v[w->idx].latest_version;
@@ -292,11 +296,11 @@ void panel_installed(R r)
             tx(ax + aw + 21, row.y + (rh - tx_h(12)) / 2, b, 12, uc, 0);
         } else {
             if (!w->tut && l->v[w->idx].known_version[0]) snprintf(ver, sizeof(ver), "%s", l->v[w->idx].known_version);
-            tx_fit(rect(cx[2] + 6, row.y, COL_VERSION - 8, rh), ver, 12, P.text, 0, AL_LEFT);
+            tx_fit(rect(cx[2] + 6, row.y, cver - 8, rh), ver, 12, P.text, 0, AL_LEFT);
         }
         char sz[32];
         fmt_size(w->size, sz, sizeof(sz));
-        tx_in(rect(cx[3] + 6, row.y, COL_SIZE, rh), sz, 12, P.text, 0, AL_LEFT);
+        tx_in(rect(cx[3] + 6, row.y, csize, rh), sz, 12, P.text, 0, AL_LEFT);
         R box = rect(tg.x + (tg.w - 16) / 2, row.y + (rh - 16) / 2, 16, 16);
         int thov = ui_hover(tg);
         if (thov) ui_cursor(GOOME_CURSOR_HAND);

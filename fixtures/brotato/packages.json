@@ -1,0 +1,280 @@
+[
+ {
+  "name": "GodotModLoader",
+  "full_name": "GodotModding-GodotModLoader",
+  "owner": "GodotModding",
+  "package_url": "https://thunderstore.io/c/brotato/p/GodotModding/GodotModLoader/",
+  "date_created": "2025-03-01T10:00:00.000000Z",
+  "date_updated": "2026-10-20T12:30:00.000000Z",
+  "uuid4": "00000000-0000-4000-9000-000000000000",
+  "rating_score": 980,
+  "is_pinned": false,
+  "is_deprecated": false,
+  "has_nsfw_content": false,
+  "categories": [
+   "Mods"
+  ],
+  "versions": [
+   {
+    "name": "GodotModLoader",
+    "full_name": "GodotModding-GodotModLoader-6.2.0",
+    "description": "Mod loader that Brotato ships with.",
+    "icon": "https://gcdn.thunderstore.io/live/repository/icons/GodotModding-GodotModLoader-6.2.0.png",
+    "version_number": "6.2.0",
+    "dependencies": [],
+    "download_url": "https://thunderstore.io/package/download/GodotModding/GodotModLoader/6.2.0/",
+    "downloads": 30380,
+    "date_created": "2026-10-01T12:30:00.000000Z",
+    "website_url": "",
+    "is_active": true,
+    "uuid4": "00000000-0000-4000-a000-000000000000",
+    "file_size": 20480
+   }
+  ]
+ },
+ {
+  "name": "QoLUI",
+  "full_name": "KANA-QoLUI",
+  "owner": "KANA",
+  "package_url": "https://thunderstore.io/c/brotato/p/KANA/QoLUI/",
+  "date_created": "2025-03-01T10:00:00.000000Z",
+  "date_updated": "2026-10-19T12:30:00.000000Z",
+  "uuid4": "00000000-0000-4000-9000-000000000001",
+  "rating_score": 742,
+  "is_pinned": false,
+  "is_deprecated": false,
+  "has_nsfw_content": false,
+  "categories": [
+   "Mods"
+  ],
+  "versions": [
+   {
+    "name": "QoLUI",
+    "full_name": "KANA-QoLUI-1.4.0",
+    "description": "Quality of life tweaks for the shop, the pause menu and the end of wave screen.",
+    "icon": "https://gcdn.thunderstore.io/live/repository/icons/KANA-QoLUI-1.4.0.png",
+    "version_number": "1.4.0",
+    "dependencies": [
+     "GodotModding-GodotModLoader-6.2.0"
+    ],
+    "download_url": "https://thunderstore.io/package/download/KANA/QoLUI/1.4.0/",
+    "downloads": 23002,
+    "date_created": "2026-10-01T12:30:00.000000Z",
+    "website_url": "",
+    "is_active": true,
+    "uuid4": "00000000-0000-4000-a000-000000000001",
+    "file_size": 20480
+   }
+  ]
+ },
+ {
+  "name": "DamageMeter",
+  "full_name": "Oudstand-DamageMeter",
+  "owner": "Oudstand",
+  "package_url": "https://thunderstore.io/c/brotato/p/Oudstand/DamageMeter/",
+  "date_created": "2025-03-01T10:00:00.000000Z",
+  "date_updated": "2026-10-18T12:30:00.000000Z",
+  "uuid4": "00000000-0000-4000-9000-000000000002",
+  "rating_score": 611,
+  "is_pinned": false,
+  "is_deprecated": false,
+  "has_nsfw_content": false,
+  "categories": [
+   "Mods"
+  ],
+  "versions": [
+   {
+    "name": "DamageMeter",
+    "full_name": "Oudstand-DamageMeter-1.6.2",
+    "description": "Shows how much damage every weapon did during the wave.",
+    "icon": "https://gcdn.thunderstore.io/live/repository/icons/Oudstand-DamageMeter-1.6.2.png",
+    "version_number": "1.6.2",
+    "dependencies": [
+     "GodotModding-GodotModLoader-6.2.0"
+    ],
+    "download_url": "https://thunderstore.io/package/download/Oudstand/DamageMeter/1.6.2/",
+    "downloads": 18941,
+    "date_created": "2026-10-01T12:30:00.000000Z",
+    "website_url": "",
+    "is_active": true,
+    "uuid4": "00000000-0000-4000-a000-000000000002",
+    "file_size": 20480
+   }
+  ]
+ },
+ {
+  "name": "MoreCharacters",
+  "full_name": "Darkly-MoreCharacters",
+  "owner": "Darkly",
+  "package_url": "https://thunderstore.io/c/brotato/p/Darkly/MoreCharacters/",
+  "date_created": "2025-03-01T10:00:00.000000Z",
+  "date_updated": "2026-10-17T12:30:00.000000Z",
+  "uuid4": "00000000-0000-4000-9000-000000000003",
+  "rating_score": 503,
+  "is_pinned": false,
+  "is_deprecated": false,
+  "has_nsfw_content": false,
+  "categories": [
+   "Mods"
+  ],
+  "versions": [
+   {
+    "name": "MoreCharacters",
+    "full_name": "Darkly-MoreCharacters-2.1.0",
+    "description": "Twelve extra characters with their own perks and drawbacks.",
+    "icon": "https://gcdn.thunderstore.io/live/repository/icons/Darkly-MoreCharacters-2.1.0.png",
+    "version_number": "2.1.0",
+    "dependencies": [
+     "GodotModding-GodotModLoader-6.2.0"
+    ],
+    "download_url": "https://thunderstore.io/package/download/Darkly/MoreCharacters/2.1.0/",
+    "downloads": 15593,
+    "date_created": "2026-10-01T12:30:00.000000Z",
+    "website_url": "",
+    "is_active": true,
+    "uuid4": "00000000-0000-4000-a000-000000000003",
+    "file_size": 20480
+   }
+  ]
+ },
+ {
+  "name": "BetterStats",
+  "full_name": "otDan-BetterStats",
+  "owner": "otDan",
+  "package_url": "https://thunderstore.io/c/brotato/p/otDan/BetterStats/",
+  "date_created": "2025-03-01T10:00:00.000000Z",
+  "date_updated": "2026-10-16T12:30:00.000000Z",
+  "uuid4": "00000000-0000-4000-9000-000000000004",
+  "rating_score": 344,
+  "is_pinned": false,
+  "is_deprecated": false,
+  "has_nsfw_content": false,
+  "categories": [
+   "Mods"
+  ],
+  "versions": [
+   {
+    "name": "BetterStats",
+    "full_name": "otDan-BetterStats-0.9.3",
+    "description": "Readable stat panel with breakpoints and totals.",
+    "icon": "https://gcdn.thunderstore.io/live/repository/icons/otDan-BetterStats-0.9.3.png",
+    "version_number": "0.9.3",
+    "dependencies": [
+     "GodotModding-GodotModLoader-6.2.0"
+    ],
+    "download_url": "https://thunderstore.io/package/download/otDan/BetterStats/0.9.3/",
+    "downloads": 10664,
+    "date_created": "2026-10-01T12:30:00.000000Z",
+    "website_url": "",
+    "is_active": true,
+    "uuid4": "00000000-0000-4000-a000-000000000004",
+    "file_size": 20480
+   }
+  ]
+ },
+ {
+  "name": "WeaponPack",
+  "full_name": "Pasha-WeaponPack",
+  "owner": "Pasha",
+  "package_url": "https://thunderstore.io/c/brotato/p/Pasha/WeaponPack/",
+  "date_created": "2025-03-01T10:00:00.000000Z",
+  "date_updated": "2026-10-15T12:30:00.000000Z",
+  "uuid4": "00000000-0000-4000-9000-000000000005",
+  "rating_score": 298,
+  "is_pinned": false,
+  "is_deprecated": false,
+  "has_nsfw_content": false,
+  "categories": [
+   "Mods"
+  ],
+  "versions": [
+   {
+    "name": "WeaponPack",
+    "full_name": "Pasha-WeaponPack-1.2.0",
+    "description": "Twenty new weapons across melee and ranged.",
+    "icon": "https://gcdn.thunderstore.io/live/repository/icons/Pasha-WeaponPack-1.2.0.png",
+    "version_number": "1.2.0",
+    "dependencies": [
+     "GodotModding-GodotModLoader-6.2.0"
+    ],
+    "download_url": "https://thunderstore.io/package/download/Pasha/WeaponPack/1.2.0/",
+    "downloads": 9238,
+    "date_created": "2026-10-01T12:30:00.000000Z",
+    "website_url": "",
+    "is_active": true,
+    "uuid4": "00000000-0000-4000-a000-000000000005",
+    "file_size": 20480
+   }
+  ]
+ },
+ {
+  "name": "SeedRuns",
+  "full_name": "Meinfesl-SeedRuns",
+  "owner": "Meinfesl",
+  "package_url": "https://thunderstore.io/c/brotato/p/Meinfesl/SeedRuns/",
+  "date_created": "2025-03-01T10:00:00.000000Z",
+  "date_updated": "2026-10-14T12:30:00.000000Z",
+  "uuid4": "00000000-0000-4000-9000-000000000006",
+  "rating_score": 157,
+  "is_pinned": false,
+  "is_deprecated": false,
+  "has_nsfw_content": false,
+  "categories": [
+   "Mods"
+  ],
+  "versions": [
+   {
+    "name": "SeedRuns",
+    "full_name": "Meinfesl-SeedRuns-0.4.1",
+    "description": "Type a seed and replay the same shop.",
+    "icon": "https://gcdn.thunderstore.io/live/repository/icons/Meinfesl-SeedRuns-0.4.1.png",
+    "version_number": "0.4.1",
+    "dependencies": [
+     "GodotModding-GodotModLoader-6.2.0"
+    ],
+    "download_url": "https://thunderstore.io/package/download/Meinfesl/SeedRuns/0.4.1/",
+    "downloads": 4867,
+    "date_created": "2026-10-01T12:30:00.000000Z",
+    "website_url": "",
+    "is_active": true,
+    "uuid4": "00000000-0000-4000-a000-000000000006",
+    "file_size": 20480
+   }
+  ]
+ },
+ {
+  "name": "QuietShop",
+  "full_name": "Lumi-QuietShop",
+  "owner": "Lumi",
+  "package_url": "https://thunderstore.io/c/brotato/p/Lumi/QuietShop/",
+  "date_created": "2025-03-01T10:00:00.000000Z",
+  "date_updated": "2026-10-13T12:30:00.000000Z",
+  "uuid4": "00000000-0000-4000-9000-000000000007",
+  "rating_score": 64,
+  "is_pinned": false,
+  "is_deprecated": false,
+  "has_nsfw_content": false,
+  "categories": [
+   "Mods"
+  ],
+  "versions": [
+   {
+    "name": "QuietShop",
+    "full_name": "Lumi-QuietShop-1.0.0",
+    "description": "Turns down the shop sounds.",
+    "icon": "https://gcdn.thunderstore.io/live/repository/icons/Lumi-QuietShop-1.0.0.png",
+    "version_number": "1.0.0",
+    "dependencies": [
+     "GodotModding-GodotModLoader-6.2.0"
+    ],
+    "download_url": "https://thunderstore.io/package/download/Lumi/QuietShop/1.0.0/",
+    "downloads": 1984,
+    "date_created": "2026-10-01T12:30:00.000000Z",
+    "website_url": "",
+    "is_active": true,
+    "uuid4": "00000000-0000-4000-a000-000000000007",
+    "file_size": 20480
+   }
+  ]
+ }
+]

@@ -26,6 +26,7 @@ static int culprit_on;
 static SmmCrashSuspect culprit;
 static int culprit_dismissed;
 static int inited;
+static char log_game[SMM_PATH + 200];
 static const char *const SEV[4] = {"All lines", "Errors only", "Warnings only", "Errors + Warnings"};
 
 static int has_ci(const char *s, const char *needle)
@@ -114,10 +115,23 @@ void logs_select_session(int idx)
 
 void logs_activate(void)
 {
-    if (!inited) {
-        inited = 1;
-        refresh_sessions(0);
+    char game[SMM_PATH + 200];
+    snprintf(game, sizeof(game), "%s|%s", smm_settings.game_name, smm_settings.game_path);
+    if (inited && strcmp(game, log_game) == 0) return;
+    if (inited) {
+        smm_strs_free(&live);
+        memset(&live, 0, sizeof(live));
+        smm_strs_free(&archived);
+        memset(&archived, 0, sizeof(archived));
+        live_clear = 0;
+        viewing_live = 1;
+        culprit_on = 0;
+        was_running = 0;
+        scroll.off = 0;
     }
+    snprintf(log_game, sizeof(log_game), "%s", game);
+    inited = 1;
+    refresh_sessions(0);
 }
 
 static void add_line(const char *l)
@@ -248,9 +262,11 @@ void panel_logs(R r)
     for (int i = clear; i < s->n; i++)
         if (passes(s->v[i])) total_rows += line_rows(s->v[i], cols), shown++;
     double content = total_rows * lh;
-    if (shown == 0 && viewing_live && !was_running && s->n == 0) {
+    int godot = smm_detect_loader() == SMM_LOADER_GODOT;
+    if (shown == 0 && viewing_live && (godot || !was_running) && s->n == 0) {
         char t[300];
         snprintf(t, sizeof(t), "No game running right now, so there's nothing to show. Launch %s and this tab will start following its log live.", smm_settings.game_name);
+        if (godot) snprintf(t, sizeof(t), "Logs aren't available for Godot games.");
         tx_wrap(rect(view.x, view.y, view.w, 60), t, 12, P.text, 2, NULL);
         return;
     }

@@ -217,6 +217,7 @@ void smm_state_load(void)
     s->auto_check_updates = smm_json_bool(j, "AutoCheckUpdates", 1);
     s->app_version_seen = (int)smm_json_num(j, "AppVersionSeen", 0);
     s->layout = (int)smm_json_num(j, "Layout", 0);
+    if (s->layout < SMM_LAYOUT_SMM || s->layout > SMM_LAYOUT_BIG) s->layout = SMM_LAYOUT_SMM;
     s->game_picker_display = (int)smm_json_num(j, "GamePickerDisplay", 0);
     load_map(&s->known_game_paths, smm_json_get(j, "KnownGamePaths"));
     load_map(&s->custom_games, smm_json_get(j, "CustomGames"));

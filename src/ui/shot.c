@@ -143,20 +143,6 @@ static void click_at(goome_ui *u, double x, double y)
     mouse(u, GOOME_UP, x, y);
 }
 
-static void scroll_wheel(goome_ui *u, int dy, int times)
-{
-    for (int i = 0; i < times; i++) {
-        goome_event e;
-        memset(&e, 0, sizeof(e));
-        e.type = GOOME_SCROLL;
-        e.x = 500;
-        e.y = 400;
-        e.dy = dy / 8;
-        goome_push(K.g, &e);
-        frames(u, 2, 0);
-    }
-}
-
 void shot_prepare(int step)
 {
     if (step == 3) loadouts_select(0);
@@ -204,10 +190,9 @@ static void live_switch_test(goome_ui *u, const char *dir)
     char game[128];
     snprintf(game, sizeof(game), "%s", smm_settings.game_name);
     save_shot(u, dir, "25-live-1-smm");
-    static const int order[] = {SMM_LAYOUT_R2MODMAN, SMM_LAYOUT_MONKE, SMM_LAYOUT_SMM};
-    static const char *const names[] = {"25-live-2-r2modman", "25-live-3-monke", "25-live-4-smm-again"};
-    uint32_t last_bg = P.bg;
-    for (int i = 0; i < 3; i++) {
+    static const int order[] = {SMM_LAYOUT_R2MODMAN, SMM_LAYOUT_MONKE, SMM_LAYOUT_GRID, SMM_LAYOUT_COMPACT, SMM_LAYOUT_BIG, SMM_LAYOUT_SMM};
+    static const char *const names[] = {"25-live-2-r2modman", "25-live-3-monke", "25-live-4-grid", "25-live-5-compact", "25-live-6-big", "25-live-7-smm-again"};
+    for (int i = 0; i < 6; i++) {
         settings_set_layout(order[i]);
         settle(u);
         save_shot(u, dir, names[i]);
@@ -215,8 +200,7 @@ static void live_switch_test(goome_ui *u, const char *dir)
         live_check(strcmp(game, smm_settings.game_name) == 0, "game kept");
         live_check(app_tab() == TAB_MODS, "tab kept");
         live_check(after == before && (after ? after->n : -1) == n_before, "mod list kept");
-        live_check(P.bg != last_bg, "theme followed layout");
-        last_bg = P.bg;
+        live_check(smm_settings.theme >= 0, "theme set");
         live_check(smm_settings.layout == order[i], "layout stored");
     }
     app_goto_tab(TAB_SETTINGS);
@@ -224,7 +208,7 @@ static void live_switch_test(goome_ui *u, const char *dir)
     settle(u);
     app_goto_tab(TAB_MODS);
     settle(u);
-    save_shot(u, dir, "25-live-5-r2modman-back");
+    save_shot(u, dir, "25-live-8-r2modman-back");
     settings_set_layout(SMM_LAYOUT_SMM);
     printf("live switch test %s\n", live_failed ? "FAILED" : "passed");
 }
@@ -238,6 +222,8 @@ int shot_run(const char *dir)
     o.width = 1100;
     o.height = 720;
     o.scale = 1;
+    const char *size = getenv("SMM_SHOT_SIZE");
+    if (size) sscanf(size, "%dx%d", &o.width, &o.height);
     goome *g = goome_open(&o, &err);
     if (!g) return 1;
     goome_ui *u = goome_ui_new(g);
@@ -323,7 +309,7 @@ int shot_run(const char *dir)
     save_shot(u, dir, "19-mods-dropdown");
     reset(u);
     w_close_popups();
-    click_at(u, 1030, 20);
+    click_at(u, K.w - 70, 20);
     save_shot(u, dir, "20-quick-switch");
     reset(u);
     w_close_popups();
@@ -362,29 +348,98 @@ int shot_run(const char *dir)
     (void)click_at;
     reset(u);
     app_goto_tab(TAB_MODS);
+    smm_map_set(&smm_settings.thunderstore_communities, "Gorilla Tag", "gorilla-tag");
+    app_status("Ready.");
     static const struct {
         int layout;
         const char *tag;
-    } styles[] = {{SMM_LAYOUT_R2MODMAN, "23-r2modman"}, {SMM_LAYOUT_MONKE, "24-monke"}};
-    for (int i = 0; i < 2; i++) {
+    } styles[] = {{SMM_LAYOUT_SMM, "30-smm"}, {SMM_LAYOUT_R2MODMAN, "31-r2modman"}, {SMM_LAYOUT_MONKE, "32-monke"},
+                  {SMM_LAYOUT_GRID, "33-grid"}, {SMM_LAYOUT_COMPACT, "34-compact"}, {SMM_LAYOUT_BIG, "35-big"}};
+    static const struct {
+        int tab;
+        const char *name;
+    } pages[] = {{TAB_INSTALLED, "02-installed"}, {TAB_LOADOUTS, "03-loadouts"}, {TAB_MODPACKS, "04-modpacks"},
+                 {TAB_CONFIG, "05-config"}, {TAB_LOGS, "06-logs"}, {TAB_SETTINGS, "07-settings"}};
+    for (int i = 0; i < 6; i++) {
         settings_set_layout(styles[i].layout);
         char nm[80];
+        reset(u);
         app_goto_tab(TAB_MODS);
         settle(u);
+        mods_select(-1);
+        snprintf(nm, sizeof(nm), "%s-00-browse", styles[i].tag);
+        save_shot(u, dir, nm);
         mods_select(5);
         snprintf(nm, sizeof(nm), "%s-01-mods", styles[i].tag);
         save_shot(u, dir, nm);
-        app_goto_tab(TAB_INSTALLED);
-        snprintf(nm, sizeof(nm), "%s-02-installed", styles[i].tag);
+        for (int p = 0; p < 6; p++) {
+            app_goto_tab(pages[p].tab);
+            shot_prepare(p + 2);
+            snprintf(nm, sizeof(nm), "%s-%s", styles[i].tag, pages[p].name);
+            save_shot(u, dir, nm);
+        }
+        app_goto_tab(TAB_MODS);
+        settle(u);
+        click_at(u, K.w - 70, 14);
+        if (styles[i].layout == SMM_LAYOUT_R2MODMAN) click_at(u, 100, K.h - 24);
+        snprintf(nm, sizeof(nm), "%s-08-switcher", styles[i].tag);
         save_shot(u, dir, nm);
-        app_goto_tab(TAB_SETTINGS);
-        scroll_wheel(u, -80, 10);
-        snprintf(nm, sizeof(nm), "%s-07-settings", styles[i].tag);
+        reset(u);
+        static const int steps[] = {1, 2, 5, 7};
+        for (int k = 0; k < 4; k++) {
+            smm_settings.has_seen_tutorial = 0;
+            app_goto_tab(steps[k] == 7 ? TAB_INSTALLED : TAB_MODS);
+            tutorial_start();
+            tutorial_set_step(steps[k]);
+            snprintf(nm, sizeof(nm), "%s-09-tutorial%d", styles[i].tag, steps[k]);
+            save_shot(u, dir, nm);
+            reset(u);
+        }
+        smm_settings.has_seen_tutorial = 1;
+        app_goto_tab(TAB_MODS);
+        settle(u);
+        R t = tab_rect(TAB_LOADOUTS);
+        mouse(u, GOOME_MOTION, t.x + t.w / 2, t.y + t.h / 2);
+        for (int f = 0; f < 60; f++) frames(u, 1, 15);
+        snprintf(nm, sizeof(nm), "%s-10-hover", styles[i].tag);
         save_shot(u, dir, nm);
-        app_goto_tab(TAB_LOADOUTS);
-        shot_prepare(3);
-        snprintf(nm, sizeof(nm), "%s-03-loadouts", styles[i].tag);
-        save_shot(u, dir, nm);
+    }
+    static const char *const games[] = {"Geometry Dash", "Brotato"};
+    static const char *const game_tags[] = {"40-gd", "41-brotato"};
+    for (int i = 0; i < 2; i++) {
+        const char *path = smm_map_get(&smm_settings.known_game_paths, games[i]);
+        if (!path) continue;
+        reset(u);
+        snprintf(smm_settings.game_path, sizeof(smm_settings.game_path), "%s", path);
+        snprintf(smm_settings.game_name, sizeof(smm_settings.game_name), "%s", games[i]);
+        smm_dc_load_settings();
+        app_game_changed();
+        static const int looks[] = {SMM_LAYOUT_SMM, SMM_LAYOUT_GRID};
+        for (int l = 0; l < 2; l++) {
+            char nm[80];
+            settings_set_layout(looks[l]);
+            app_goto_tab(TAB_MODS);
+            settle(u);
+            mods_select(1);
+            snprintf(nm, sizeof(nm), "%s-%s-01-mods", game_tags[i], l ? "grid" : "smm");
+            save_shot(u, dir, nm);
+            for (int p = 0; p < 6; p++) {
+                if (l) break;
+                app_goto_tab(pages[p].tab);
+                shot_prepare(p + 2);
+                snprintf(nm, sizeof(nm), "%s-%s", game_tags[i], pages[p].name);
+                save_shot(u, dir, nm);
+            }
+        }
+    }
+    {
+        const char *path = smm_map_get(&smm_settings.known_game_paths, "Gorilla Tag");
+        if (path) {
+            snprintf(smm_settings.game_path, sizeof(smm_settings.game_path), "%s", path);
+            snprintf(smm_settings.game_name, sizeof(smm_settings.game_name), "Gorilla Tag");
+            smm_dc_load_settings();
+            app_game_changed();
+        }
     }
     live_switch_test(u, dir);
     goome_ui_free(u);

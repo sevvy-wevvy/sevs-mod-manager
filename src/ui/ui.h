@@ -48,6 +48,7 @@ typedef struct {
     int maximized;
     int square;
     int windowed;
+    double fs;
 } Ui;
 
 extern Ui K;
@@ -149,6 +150,7 @@ double sc_top(const Scroll *s, R view);
 void sc_to(Scroll *s, R view, double y, double h);
 
 extern int tb_style;
+double tb_width(const char *label, int icon);
 int tb_button(double *x, double y, const char *label, int enabled, int icon);
 int tb_button_right(double *rx, double y, const char *label, int enabled, int icon);
 void str_list(R view, const SmmStrsView *s, Scroll *sc, uint32_t color);

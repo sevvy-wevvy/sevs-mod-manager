@@ -14,9 +14,9 @@ static const char *const BODY[STEPS] = {
     "These tabs are your main navigation. Mods for browsing and installing, Installed for managing what is on your system, Modpacks for saving and sharing setups, Config for tweaking settings, Logs for watching your game, and Settings for everything else.",
     "This launches your game. Once you have some mods set up, click here anytime to play.",
     "Mods cannot run on their own. They need a mod loader, like BepInEx, MelonLoader or Geode, installed first. Sev's Mod Manager figures out which one your game needs and installs it automatically the first time you install a mod.",
-    "Go ahead and click the Mods tab above.",
+    "Go ahead and click the Mods tab.",
     "This is the real Mods screen with a sample entry dropped in. Click Install and watch the progress bar, that is exactly what a real install looks like. Nothing actually downloads here.",
-    "Now click the Installed tab above.",
+    "Now click the Installed tab.",
     "You can turn a mod off without removing it. This is handy for figuring out which mod is causing a problem. Click the toggle next to Example Mod to try it.",
     "When you are done with a mod, click the trash icon to remove it completely. Try it on Example Mod.",
     "Settings has your themes, loader options, and this tutorial again if you ever want to redo it.",
@@ -84,7 +84,7 @@ static int get_hole(int s, R *out)
     switch (s) {
     case 1: {
         R a = tab_rect(0), b = tab_rect(TAB_COUNT - 1);
-        *out = inflate(rect(a.x, a.y, b.x + b.w - a.x, a.h), 6);
+        *out = inflate(rect(a.x, a.y, b.x + b.w - a.x, b.y + b.h - a.y), 6);
         return 1;
     }
     case 2: *out = inflate(play_rect(), 6); return 1;
@@ -147,12 +147,16 @@ void tutorial_draw(void)
     K.tut = 0;
     int saved = K.blocked;
     K.blocked = 0;
-    double w = 380, hh = 170, x, y;
+    double w = 380, hh = 186, x, y;
     if (has) {
         x = h.x + (h.w - w) / 2;
         if (x < 12) x = 12;
         if (x > K.w - w - 12) x = K.w - w - 12;
         y = h.y + h.h + 14 + hh <= K.h ? h.y + h.h + 14 : (h.y - 14 - hh > 12 ? h.y - 14 - hh : 12);
+        if (h.h > K.h / 2 && h.w < K.w / 3) {
+            x = h.x + h.w + 14;
+            y = (K.h - hh) / 2;
+        } else if (h.h > K.h / 2) y = K.h - hh - 12;
     } else {
         x = (K.w - w) / 2;
         y = (K.h - hh) / 2;

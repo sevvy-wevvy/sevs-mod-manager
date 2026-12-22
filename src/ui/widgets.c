@@ -129,6 +129,7 @@ void ui_init(goome *g, goome_ui *u)
     memset(&K, 0, sizeof(K));
     K.g = g;
     K.u = u;
+    K.fs = 1;
     K.regular = load_font(0);
     K.bold = load_font(1);
 #if defined(_WIN32)
@@ -281,18 +282,18 @@ static goome_font *fnt(int bold)
 double tx_w(const char *s, double size, int bold)
 {
     if (!s || !*s) return 0;
-    return goome_text_measure(fnt(bold), size, s, NULL);
+    return goome_text_measure(fnt(bold), size * K.fs, s, NULL);
 }
 
 double tx_h(double size)
 {
-    return goome_text_line_height(K.regular, size);
+    return goome_text_line_height(K.regular, size * K.fs);
 }
 
 void tx(double x, double y, const char *s, double size, uint32_t c, int bold)
 {
     if (!s || !*s) return;
-    goome_text(K.c, fnt(bold), size, x, y, s, c);
+    goome_text(K.c, fnt(bold), size * K.fs, x, y, s, c);
 }
 
 static double text_x(R r, double w, int align)
@@ -675,7 +676,7 @@ int w_input(const char *id, R r, char *buf, int cap, const char *hint, int flags
     goome_ui_push_color(u, GOOME_S_FOCUS, P.accent);
     goome_ui_push_color(u, GOOME_S_SELECT, col_alpha(P.accent, 120));
     goome_ui_push_color(u, GOOME_S_CARET, P.text);
-    goome_ui_push_num(u, GOOME_S_FONT_SIZE, 13);
+    goome_ui_push_num(u, GOOME_S_FONT_SIZE, 13 * K.fs);
     goome_ui_push_radii(u, rd);
     goome_ui_push_id(u, id);
     goome_ui_pos(u, r.x, r.y);
@@ -816,9 +817,14 @@ void sc_to(Scroll *s, R view, double y, double h)
 
 int tb_style = BTN_GHOST;
 
+double tb_width(const char *label, int icon)
+{
+    return tx_w(label, 13, 0) + 22 + (icon ? 18 : 0);
+}
+
 int tb_button(double *x, double y, const char *label, int enabled, int icon)
 {
-    double w = tx_w(label, 13, 0) + 22 + (icon ? 18 : 0);
+    double w = tb_width(label, icon);
     R r = rect(*x, y, w, 38);
     int style = enabled ? tb_style : BTN_GHOST;
     int hit = w_button_rd(r, "", style, enabled, (goome_radii){0, 0, 8, 8});
@@ -833,7 +839,7 @@ int tb_button(double *x, double y, const char *label, int enabled, int icon)
 
 int tb_button_right(double *rx, double y, const char *label, int enabled, int icon)
 {
-    double w = tx_w(label, 13, 0) + 22 + (icon ? 18 : 0);
+    double w = tb_width(label, icon);
     *rx -= w;
     double x = *rx;
     int hit = tb_button(&x, y, label, enabled, icon);
@@ -843,7 +849,7 @@ int tb_button_right(double *rx, double y, const char *label, int enabled, int ic
 
 void str_list(R view, const SmmStrsView *s, Scroll *sc, uint32_t color)
 {
-    double rh = 24;
+    double rh = 24 * K.fs * K.fs;
     fill(view, 0, P.surface);
     sc_begin(sc, view, s->n * rh);
     for (int i = 0; i < s->n; i++) {

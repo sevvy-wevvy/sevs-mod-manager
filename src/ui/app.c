@@ -87,6 +87,12 @@ int app_has_game(void)
     return smm_settings.game_path[0] != 0;
 }
 
+double row_h(double normal, double compact)
+{
+    if (smm_settings.layout == SMM_LAYOUT_BIG) return floor(normal * 1.35);
+    return smm_settings.layout == SMM_LAYOUT_COMPACT ? compact : normal;
+}
+
 int app_tab(void)
 {
     return cur_tab;

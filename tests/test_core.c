@@ -798,7 +798,7 @@ static void test_godot(const char *work)
     CHECK(smm_loader_installed(SMM_LOADER_GODOT, game));
 
     SmmMods all = {0};
-    smm_ts_list_packages("brotato", &all);
+    smm_ts_list_packages("gorilla-tag", &all);
     const SmmMod *hats = NULL;
     for (int i = 0; i < all.n; i++)
         if (!strcmp(all.v[i].name, "GorillaHats")) hats = &all.v[i];
@@ -921,7 +921,7 @@ static void test_logs(const char *work)
 static void test_steam(void)
 {
     SmmSteamGames g = {0};
-    CHECK(smm_steam_list_installed(&g) == 14);
+    CHECK(smm_steam_list_installed(&g) == 15);
     CHECK_STR(g.v[0].name, "BONELAB");
     smm_steam_games_free(&g);
     char p[SMM_PATH];

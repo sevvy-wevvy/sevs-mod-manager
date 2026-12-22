@@ -145,6 +145,7 @@ int smm_demo_http(const char *url, SmmBuf *out, int *handled)
         return serve_file(geode, out);
     }
     if (strstr(url, "thunderstore.io/c/webfishing/api/v1/package/")) return serve_file("webfishing/packages.json", out);
+    if (strstr(url, "thunderstore.io/c/brotato/api/v1/package/")) return serve_file("brotato/packages.json", out);
     if (strstr(url, "thunderstore.io/c/") && strstr(url, "/api/v1/package/")) return serve_file("thunderstore_packages.json", out);
     if (strstr(url, "monkeforge.org/api/v1/mods")) return serve_monkeforge(url, out);
     if (strstr(url, "cyberstorm/community")) return serve_file("communities.json", out);
@@ -442,6 +443,25 @@ static void build_geometry_dash(const char *steamapps)
     }
 }
 
+static void build_brotato(const char *steamapps)
+{
+    char game[SMM_PATH], mods[SMM_PATH], dest[SMM_PATH], exe[SMM_PATH];
+    smm_join3(game, sizeof game, steamapps, "common", "Brotato");
+    smm_join(exe, sizeof exe, game, "Brotato.exe");
+    if (!smm_os_is_file(exe)) return;
+    smm_map_set(&smm_settings.known_game_paths, "Brotato", exe);
+    smm_join(mods, sizeof mods, game, "mods");
+    smm_os_mkdir_p(mods);
+    const char *names[] = {"KANA-QoLUI-1.4.0.zip", "Oudstand-DamageMeter-1.6.2.zip.disabled"};
+    for (int i = 0; i < 2; i++) {
+        SmmZipWriter w;
+        smm_join(dest, sizeof dest, mods, names[i]);
+        if (smm_zipw_open(&w, dest) != 0) continue;
+        smm_zipw_add_mem(&w, i ? "mods-unpacked/Oudstand-DamageMeter/manifest.json" : "mods-unpacked/KANA-QoLUI/manifest.json", "{}", 2);
+        smm_zipw_close(&w);
+    }
+}
+
 static void build_packs(void)
 {
     SmmJson *j = NULL;
@@ -569,6 +589,7 @@ int smm_demo_init(const char *fixtures)
     smm_map_free(&versions);
     build_packs();
     build_geometry_dash(steamapps);
+    build_brotato(steamapps);
     smm_state_save();
     smm_dc_load_settings();
     return 0;

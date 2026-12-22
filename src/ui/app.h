@@ -37,6 +37,7 @@ int app_progress_pct(void);
 int app_has_game(void);
 void app_goto_tab(int tab);
 int app_tab(void);
+double row_h(double normal, double compact);
 void app_game_changed(void);
 void app_refresh_installed(void);
 SmmInstalledList *app_installed(void);

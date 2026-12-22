@@ -193,7 +193,7 @@ void panel_config(R r)
     vline(left.x + left.w - 1, left.y, left.y + left.h, col_rgb(55, 55, 55));
     R lv = inset(rect(left.x, left.y, left.w - 1, left.h), 2);
     fill(lv, 0, P.bg);
-    double rh = 24;
+    double rh = row_h(24, 22);
     sc_begin(&lscroll, lv, refs.n * rh);
     for (int i = 0; i < refs.n; i++) {
         R row = rect(lv.x, lv.y + i * rh - lscroll.off, lv.w, rh);

@@ -101,7 +101,7 @@ void settings_set_layout(int layout)
 {
     style_sel = layout;
     smm_settings.layout = layout;
-    smm_settings.theme = layout == SMM_LAYOUT_MONKE ? SMM_THEME_WHITE : layout == SMM_LAYOUT_R2MODMAN ? SMM_THEME_R2MODMAN : SMM_THEME_BLACK;
+    smm_settings.theme = layout == SMM_LAYOUT_MONKE ? SMM_THEME_WHITE : layout == SMM_LAYOUT_R2MODMAN || layout == SMM_LAYOUT_COMPACT ? SMM_THEME_R2MODMAN : SMM_THEME_BLACK;
     theme_sel = smm_settings.theme;
     smm_state_save();
     apply_theme_live();
@@ -186,9 +186,10 @@ static void sec_style(void)
     radio("Sev's Mod Manager (default)", &ns, SMM_LAYOUT_SMM);
     radio("r2modman", &ns, SMM_LAYOUT_R2MODMAN);
     radio("MonkeModManager", &ns, SMM_LAYOUT_MONKE);
+    radio("Grid", &ns, SMM_LAYOUT_GRID);
+    radio("Compact", &ns, SMM_LAYOUT_COMPACT);
+    radio("Big Picture", &ns, SMM_LAYOUT_BIG);
     if (ns != style_sel) settings_set_layout(ns);
-
-    
 }
 
 static void sec_game(void)
@@ -361,7 +362,11 @@ static void sec_source(void)
     else if (source == SMM_SRC_GEODE) snprintf(cl, sizeof(cl), "Mods come from the Geode index.");
     else snprintf(cl, sizeof(cl), "No mod library, use Install External Mod.");
     label(cl, P.sub);
-    if (source == SMM_SRC_THUNDERSTORE && (mf || !preset) && button(&bx, "Change Community...", 1, 0)) dlg_community_open();
+    int own_loader = preset && preset->loader && (strcmp(preset->loader, "Geode") == 0 || strcmp(preset->loader, "Godot") == 0);
+    if ((source == SMM_SRC_THUNDERSTORE || (source == SMM_SRC_NONE && !own_loader)) && button(&bx, "Change Community...", 1, 0)) {
+        smm_strs_remove(&smm_settings.manual_only_games, smm_settings.game_name);
+        dlg_community_open();
+    }
     Y += 40;
 }
 

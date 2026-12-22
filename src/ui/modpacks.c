@@ -304,7 +304,10 @@ void panel_modpacks(R r)
     dlg_result(TAG_LOADOUT_ERR);
     if (dlg_result(TAG_PACK_SAVE_NAME) == DR_OK) {}
 
-    R bar = cut_top(&r, 44);
+    double need = tb_width("+ Save Current", 0) + tb_width("Create Blank Pack", 0) + tb_width("Refresh", 1) + tb_width("Apply", 0) + tb_width("Delete", 0) +
+                  tb_width("Open Folder", 2) + tb_width("Export", 2) + tb_width("Import...", 0) + 7 * 6 + 24;
+    int two = need > r.w;
+    R bar = cut_top(&r, two ? 84 : 44);
     fill(bar, 0, P.surface);
     double x = bar.x + 8, y = bar.y;
     int has = sel >= 0 && sel < packs.n;
@@ -326,6 +329,7 @@ void panel_modpacks(R r)
         dlg_message(TAG_PACK_DELETE, "Confirm", t, DB_YESNO, DI_QUESTION);
     }
     double rx = bar.x + bar.w - 8;
+    if (two) y += 40;
     if (tb_button_right(&rx, y, "Open Folder", 1, 2)) {
         char d[SMM_PATH];
         if (smm_packs_dir(d, sizeof(d))) smm_open_path(d);
@@ -346,7 +350,7 @@ void panel_modpacks(R r)
     vline(left.x + left.w - 1, left.y, left.y + left.h, col_rgb(55, 55, 55));
     R lv = rect(left.x, left.y, left.w - 1, left.h);
     fill(lv, 0, P.bg);
-    double rh = 52;
+    double rh = row_h(52, 30);
     sc_begin(&lscroll, lv, packs.n * rh);
     for (int i = 0; i < packs.n; i++) {
         R row = rect(lv.x, lv.y + i * rh - lscroll.off, lv.w, rh);
@@ -357,12 +361,16 @@ void panel_modpacks(R r)
         fill(card, 8, i == sel ? hi : P.surface);
         char d[200];
         display_name(&packs.v[i], d, sizeof(d));
-        tx_fit(rect(card.x + 10, card.y + 4, card.w - 20, 20), d, 13.3, P.text, 1, AL_LEFT);
+        int thin = rh < 40;
+        tx_fit(rect(card.x + 10, thin ? card.y + 2 : card.y + 4, card.w - (thin ? 90 : 20), 20), d, 13.3, P.text, 1, AL_LEFT);
         char date[40], sub[160], ld[40] = "";
         fmt_date(packs.v[i].manifest.created_utc, date, sizeof(date), 0);
         if (packs.v[i].manifest.loader_kind >= 0) snprintf(ld, sizeof(ld), " \xc2\xb7 %s", smm_loader_name(packs.v[i].manifest.loader_kind));
         snprintf(sub, sizeof(sub), "%d mods \xc2\xb7 %s%s", packs.v[i].manifest.mods.n, date, ld);
-        tx_fit(rect(card.x + 10, card.y + 26, card.w - 20, 16), sub, 10.7, P.sub, 0, AL_LEFT);
+        if (thin) {
+            snprintf(sub, sizeof(sub), "%d mods", packs.v[i].manifest.mods.n);
+            tx_in(rect(card.x, card.y, card.w - 8, card.h), sub, 10.7, P.sub, 0, AL_RIGHT);
+        } else tx_fit(rect(card.x + 10, card.y + card.h - 20, card.w - 20, 16), sub, 10.7, P.sub, 0, AL_LEFT);
         if (ui_click(card)) {
             long now = (long)goome_now_ms();
             if (i == last_click_idx && now - last_click_ms < 400) switch_to_pack_game(&packs.v[i]);
@@ -395,7 +403,7 @@ void panel_modpacks(R r)
     char t[60];
     snprintf(t, sizeof(t), "Mods (%d)", m->mods.n);
     tx_in(rect(d.x, y2, d.w, 22), t, 12, P.sub, 0, AL_LEFT);
-    R ml = rect(d.x, y2 + 24, d.w, 120);
+    R ml = rect(d.x, y2 + 24, d.w, d.h < 360 ? 72 : 120);
     SmmStrsView mv = {m->mods.v, m->mods.n};
     str_list(ml, &mv, &mscroll, P.text);
     fill(ml, 0, 0);

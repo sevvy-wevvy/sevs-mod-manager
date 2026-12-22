@@ -1,3 +1,4 @@
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -37,6 +38,8 @@ static int tutorial_done;
 static int ctx_open;
 static double ctx_x, ctx_y;
 static int ctx_frame;
+static int follow_sel;
+static int grid_cols;
 
 static void drop_view(void)
 {
@@ -118,8 +121,10 @@ static void rebuild_view(void)
     view_n = 0;
     view = malloc((size_t)(cache.n ? cache.n : 1) * sizeof(*view));
     sel = -1;
+    int godot = smm_detect_loader() == SMM_LOADER_GODOT;
     for (int i = 0; view && i < cache.n; i++) {
         const SmmMod *m = &cache.v[i];
+        if (godot && smm_godot_is_loader_package(m->dll_name)) continue;
         if (tab_idx == 1 && !m->featured) continue;
         if (tab_idx == 2 && !m->verified) continue;
         if (tab_idx == 3 && m->verified) continue;
@@ -236,6 +241,7 @@ void mods_select(int idx)
 {
     mods_poll();
     if (idx >= 0 && idx < view_n) sel = idx;
+    else if (idx < 0) sel = -1;
 }
 
 static void switch_tab(int i)
@@ -430,43 +436,98 @@ R mods_install_rect(void)
     return install_r;
 }
 
+static uint32_t badge_color(const SmmMod *m)
+{
+    return m->featured ? col_rgb(255, 189, 46) : m->verified ? col_rgb(39, 201, 63) : col_rgb(136, 136, 136);
+}
+
+static const char *badge_text(const SmmMod *m)
+{
+    return m->featured ? "Featured" : m->verified ? "Verified" : "Unverified";
+}
+
+static int counts_downloads(const SmmMod *m)
+{
+    return m->source == SMM_SRC_MONKEFORGE || m->source == SMM_SRC_GEODE;
+}
+
+static uint32_t highlight(void)
+{
+    return col_dark(P.bg) ? col_lighten(P.alt, 22) : col_darken(P.alt, 22);
+}
+
+static void draw_mod_icon(R r, const SmmMod *m)
+{
+    fill(r, 6, P.alt);
+    if (!m->icon_url[0] || !icon_cache_draw(m->icon_url, r, 6)) draw_letter_dot(inset(r, r.w * 0.2), m->name);
+}
+
+static void draw_line_row(R row, const SmmMod *m)
+{
+    goome_draw_circle(K.c, row.x + 14, row.y + row.h / 2, 3.5, badge_color(m));
+    draw_mod_icon(rect(row.x + 24, row.y + (row.h - 20) / 2, 20, 20), m);
+    char up[24];
+    snprintf(up, sizeof(up), "%d", m->upvotes);
+    tx_in(rect(row.x, row.y, row.w - 16, row.h), up, 10.7, P.sub, 0, AL_RIGHT);
+    double right = row.x + row.w - 80;
+    double aw = (right - row.x - 52) * 0.32;
+    tx_fit(rect(right - aw, row.y, aw, row.h), m->author, 10.7, P.sub, 0, AL_LEFT);
+    tx_fit(rect(row.x + 52, row.y, right - aw - row.x - 60, row.h), m->name, 12.3, P.text, 1, AL_LEFT);
+}
+
 static void draw_row(R row, const SmmMod *m, int selected_row, int hov)
 {
-    if (selected_row || hov) {
-        SmmTheme t;
-        smm_theme_current(&t);
-        uint32_t hi = col_dark(P.bg) ? col_lighten(P.alt, 22) : col_darken(P.alt, 22);
-        fill(rect(row.x + 4, row.y + 2, row.w - 8, row.h - 4), 8, selected_row ? hi : col_alpha(hi, 90));
+    if (selected_row || hov) fill(rect(row.x + 4, row.y + 2, row.w - 8, row.h - 4), 8, selected_row ? highlight() : col_alpha(highlight(), 90));
+    if (row.h < 40) {
+        draw_line_row(row, m);
+        hline(row.x, row.x + row.w, row.y + row.h - 1, P.border);
+        return;
     }
-    const char *badge = m->featured ? "Featured" : m->verified ? "Verified" : "Unverified";
-    uint32_t bc = m->featured ? col_rgb(255, 189, 46) : m->verified ? col_rgb(39, 201, 63) : col_rgb(136, 136, 136);
+    double s = row.h / 56;
+    double side = 40 * s;
     double right = row.x + row.w - 12;
-    if (m->icon_url[0]) {
-        R ir = rect(row.x + row.w - 52, row.y + (row.h - 40) / 2, 40, 40);
-        fill(ir, 6, P.alt);
-        icon_cache_draw(m->icon_url, ir, 6);
-        right = ir.x - 8;
-    }
-    double x = row.x + 12, y = row.y + 6;
-    tx(x, y, badge, 9.3, bc, 0);
-    tx_fit(rect(x, y + 12, right - x, 20), m->name, 13.3, P.text, 1, AL_LEFT);
+    R ir = rect(row.x + row.w - side - 12, row.y + (row.h - side) / 2, side, side);
+    draw_mod_icon(ir, m);
+    right = ir.x - 8;
+    double x = row.x + 12, y = row.y + 6 * s;
+    tx(x, y, badge_text(m), 9.3, badge_color(m), 0);
+    tx_fit(rect(x, y + 12 * s, right - x, 20 * s), m->name, 13.3, P.text, 1, AL_LEFT);
     char sub[200];
     snprintf(sub, sizeof(sub), "@%s  \xc2\xb7  ", m->author);
-    double sw = tx_w(sub, 10.7, 0);
-    tx(x, y + 31, sub, 10.7, P.sub, 0);
+    double sw = tx_w(sub, 10.7, 0), sy = y + 31 * s;
+    tx(x, sy, sub, 10.7, P.sub, 0);
     char up[24];
-    if (m->source == SMM_SRC_MONKEFORGE || m->source == SMM_SRC_GEODE) {
+    if (counts_downloads(m)) {
         snprintf(up, sizeof(up), "%d downloads", m->upvotes);
-        tx(x + sw, y + 31, up, 10.7, P.sub, 0);
+        tx(x + sw, sy, up, 10.7, P.sub, 0);
     } else {
         snprintf(up, sizeof(up), "%d", m->upvotes);
-        ic_up_tri(rect(x + sw, y + 35, 7, 7), P.sub);
-        tx(x + sw + 8, y + 31, up, 10.7, P.sub, 0);
+        ic_up_tri(rect(x + sw, sy + 4 * s, 7, 7), P.sub);
+        tx(x + sw + 8, sy, up, 10.7, P.sub, 0);
     }
     hline(row.x, row.x + row.w, row.y + row.h - 1, P.border);
 }
 
-static void draw_list(R lp)
+static void draw_card(R card, const SmmMod *m, int selected_card, int hov)
+{
+    fill(card, 10, selected_card ? highlight() : hov ? col_lerp(P.surface, highlight(), 0.5) : P.alt);
+    if (selected_card) stroke(inset(card, 1), 10, 2, P.accent);
+    draw_mod_icon(rect(card.x + (card.w - 64) / 2, card.y + 26, 64, 64), m);
+    tx(card.x + 10, card.y + 8, badge_text(m), 9.3, badge_color(m), 0);
+    int inst = is_installed(m);
+    if (inst || is_disabled(m)) ic_check(rect(card.x + card.w - 22, card.y + 9, 12, 12), inst ? col_rgb(39, 201, 63) : col_rgb(255, 189, 46));
+    R line = rect(card.x + 10, card.y + 96, card.w - 20, 20);
+    tx_fit(line, m->name, 13.3, P.text, 1, AL_CENTER);
+    line.y += 20;
+    char sub[200];
+    snprintf(sub, sizeof(sub), "@%s", m->author);
+    tx_fit(line, sub, 10.7, P.sub, 0, AL_CENTER);
+    line.y += 18;
+    snprintf(sub, sizeof(sub), "%d %s", m->upvotes, counts_downloads(m) ? "downloads" : "likes");
+    tx_fit(line, sub, 10.7, P.sub, 0, AL_CENTER);
+}
+
+static R list_frame(R lp)
 {
     R inner = inset(lp, 2);
     R status = cut_bottom(&inner, 22);
@@ -475,30 +536,63 @@ static void draw_list(R lp)
     int pct = tutorial_busy ? tutorial_pct : app_progress_pct();
     if (pct > 0) fill(rect(prog.x, prog.y, prog.w * pct / 100.0, prog.h), 0, P.accent);
     fill(inner, 0, P.surface);
-    double rh = 56;
-    sc_begin(&list_scroll, inner, view_n * rh);
-    int first = (int)(list_scroll.off / rh), last = (int)((list_scroll.off + inner.h) / rh) + 1;
-    if (first < 0) first = 0;
-    if (last > view_n) last = view_n;
-    int ctx_row = -1;
-    for (int i = first; i < last; i++) {
-        R row = rect(inner.x, inner.y + i * rh - list_scroll.off, inner.w, rh);
-        int hov = ui_hover(row);
-        if (hov) ui_cursor(GOOME_CURSOR_HAND);
-        if (ui_click(row)) sel = i;
-        if (ui_rclick(row)) {
-            sel = i;
-            ctx_row = i;
-        }
-        draw_row(row, shown(i), i == sel, hov && i != sel);
-    }
-    if (ctx_row >= 0) {
+    return inner;
+}
+
+static void pick_row(R row, int i)
+{
+    if (ui_click(row)) sel = i, follow_sel = 1;
+    if (ui_rclick(row)) {
+        sel = i;
         ctx_open = 1;
         ctx_x = K.mx;
         ctx_y = K.my;
         ctx_frame = K.frame;
     }
+}
+
+static void draw_list(R lp)
+{
+    R inner = list_frame(lp);
+    double rh = row_h(56, 28);
+    sc_begin(&list_scroll, inner, view_n * rh);
+    int first = (int)(list_scroll.off / rh), last = (int)((list_scroll.off + inner.h) / rh) + 1;
+    if (first < 0) first = 0;
+    if (last > view_n) last = view_n;
+    for (int i = first; i < last; i++) {
+        R row = rect(inner.x, inner.y + i * rh - list_scroll.off, inner.w, rh);
+        int hov = ui_hover(row);
+        if (hov) ui_cursor(GOOME_CURSOR_HAND);
+        pick_row(row, i);
+        draw_row(row, shown(i), i == sel, hov && i != sel);
+    }
     sc_end(&list_scroll, inner, view_n * rh);
+    follow_sel = 0;
+}
+
+static void draw_grid(R lp)
+{
+    R inner = list_frame(lp);
+    double gap = 10, ch = 172;
+    int cols = (int)((inner.w - gap - 8) / (170 + gap));
+    if (cols < 1) cols = 1;
+    double cw = floor((inner.w - gap - 8) / cols) - gap;
+    double total = ((view_n + cols - 1) / cols) * (ch + gap) + gap;
+    if (follow_sel && sel >= 0) {
+        sc_to(&list_scroll, inner, (sel / cols) * (ch + gap), ch + 2 * gap);
+        if (cols == grid_cols) follow_sel = 0;
+    }
+    grid_cols = cols;
+    sc_begin(&list_scroll, inner, total);
+    for (int i = 0; i < view_n; i++) {
+        R card = rect(inner.x + gap + (i % cols) * (cw + gap), inner.y + gap + (i / cols) * (ch + gap) - list_scroll.off, cw, ch);
+        if (card.y + ch < inner.y || card.y > inner.y + inner.h) continue;
+        int hov = ui_hover(card);
+        if (hov) ui_cursor(GOOME_CURSOR_HAND);
+        pick_row(card, i);
+        draw_card(card, shown(i), i == sel, hov && i != sel);
+    }
+    sc_end(&list_scroll, inner, total);
 }
 
 static void draw_ctx_menu(void)
@@ -549,82 +643,109 @@ static double btn_w(const char *s)
     return tx_w(s, 13, 0) + 22;
 }
 
-static void draw_detail(R dp)
+enum { ACT_INSTALL, ACT_UNINSTALL, ACT_PAGE, ACT_CHANGELOG };
+
+static void run_action(int act, SmmMod *m)
+{
+    if (act == ACT_INSTALL) do_install(m);
+    else if (act == ACT_UNINSTALL) {
+        if (tutorial_on) tutorial_done = 0;
+        else do_uninstall(m);
+    } else if (tutorial_on || !m->repo_url[0]) return;
+    else if (act == ACT_PAGE) smm_open_url(m->repo_url);
+    else {
+        char url[600];
+        snprintf(url, sizeof(url), "%s/changelog/", m->repo_url);
+        smm_open_url(url);
+    }
+}
+
+static void draw_detail(R dp, int grid)
 {
     fill(dp, 0, P.alt);
     SmmMod *m = selected();
     if (!m) return;
     R c = inset(dp, 16);
-    tx(c.x, c.y, m->name, 20, P.text, 1);
+    ui_clip(dp);
+    double top = c.y;
+    if (grid) {
+        draw_mod_icon(rect(c.x, top, 72, 72), m);
+        R x = rect(c.x + c.w - 28, c.y - 4, 30, 30);
+        if (w_icon_button(x, 0, P.sub) && !tutorial_on) sel = -1;
+        top += 82;
+    }
+    tx_fit(rect(c.x, top, c.w, 28), m->name, 20, P.text, 1, AL_LEFT);
     char a[200];
     snprintf(a, sizeof(a), "by @%s  \xc2\xb7  ", m->author);
-    double aw = tx_w(a, 13, 0);
-    tx(c.x, c.y + 32, a, 13, P.sub, 0);
+    double aw = tx_w(a, 13, 0), ay = top + 34;
+    tx(c.x, ay, a, 13, P.sub, 0);
     char up[96];
-    if (m->source == SMM_SRC_MONKEFORGE || m->source == SMM_SRC_GEODE) {
+    if (counts_downloads(m)) {
         snprintf(up, sizeof(up), "%d downloads  \xc2\xb7  v%s", m->upvotes, m->version);
-        tx(c.x + aw, c.y + 32, up, 13, P.sub, 0);
+        if (aw + tx_w(up, 13, 0) > c.w) aw = 0, ay += 22;
+        tx(c.x + aw, ay, up, 13, P.sub, 0);
     } else {
         snprintf(up, sizeof(up), "%d", m->upvotes);
-        ic_up_tri(rect(c.x + aw, c.y + 37, 9, 9), P.sub);
-        tx(c.x + aw + 12, c.y + 32, up, 13, P.sub, 0);
+        ic_up_tri(rect(c.x + aw, ay + 5, 9, 9), P.sub);
+        tx(c.x + aw + 12, ay, up, 13, P.sub, 0);
     }
-    R bottom = rect(c.x, c.y + c.h - 60, c.w, 60);
-    R desc = rect(c.x, c.y + 64, c.w, c.h - 64 - 60);
-    tx_wrap(desc, m->description[0] ? m->description : "(no description)", 13, P.sub, 0, NULL);
+    double dy = ay + 34;
 
     int inst = tutorial_on ? tutorial_done : is_installed(m);
     int dis = !tutorial_on && !inst && is_disabled(m);
-    char st[64];
-    snprintf(st, sizeof(st), "%s %s", inst || dis ? "\xe2\x97\x8f" : "\xe2\x97\x8b", inst ? "Installed" : dis ? "Disabled" : "Not installed");
-    uint32_t stc = inst ? col_rgb(39, 201, 63) : dis ? col_rgb(255, 189, 46) : P.sub;
-    double sx = c.x + c.w - 150;
-    R sr = rect(sx, bottom.y, 150, bottom.h);
-    double dot = 8;
-    double tw = tx_w(inst || dis ? "Installed" : "Not installed", 13, 1);
-    if (dis) tw = tx_w("Disabled", 13, 1);
-    const char *word = inst ? "Installed" : dis ? "Disabled" : "Not installed";
-    tx_in(sr, word, 13, stc, 1, AL_RIGHT);
-    R dr = rect(sr.x + sr.w - tw - 16, sr.y + sr.h / 2 - dot / 2, dot, dot);
-    if (inst || dis) goome_draw_circle(K.c, dr.x + 4, dr.y + 4, 4, stc);
-    else goome_draw_ring(K.c, dr.x + 4, dr.y + 4, 3.4, 1.3, stc);
-    (void)st;
 
-    double x = bottom.x, by = bottom.y + (bottom.h - 30) / 2;
-    char ibl[48];
-    snprintf(ibl, sizeof(ibl), "%s", m->verified ? "Install" : "Install (Unverified)");
-    if (!inst && !dis) {
-        R br = rect(x, by, btn_w(ibl), 30);
-        install_r = br;
-        int busy = tutorial_busy || smm_queue_busy();
-        if (w_button(br, ibl, BTN_ACCENT, !busy)) do_install(m);
-        x += br.w + 6;
+    const char *labels[3];
+    int acts[3], ext[3], n = 0;
+    if (inst || dis) labels[n] = "Uninstall", acts[n] = ACT_UNINSTALL, ext[n++] = 0;
+    else labels[n] = m->verified ? "Install" : "Install (Unverified)", acts[n] = ACT_INSTALL, ext[n++] = 0;
+    labels[n] = m->source == SMM_SRC_MONKEFORGE ? "MonkeForge" : m->source == SMM_SRC_GEODE ? "Geode" : "Thunderstore", acts[n] = ACT_PAGE, ext[n++] = 1;
+    if (m->source == SMM_SRC_THUNDERSTORE && m->repo_url[0]) labels[n] = "Changelog", acts[n] = ACT_CHANGELOG, ext[n++] = 1;
+
+    double bh = row_h(30, 30), w[3], x = 0;
+    int line[3], lines = 1;
+    for (int i = 0; i < n; i++) {
+        w[i] = btn_w(labels[i]) + (ext[i] ? 16 : 0);
+        if (x > 0 && x + w[i] > c.w) x = 0, lines++;
+        line[i] = lines - 1;
+        x += w[i] + 6;
     }
-    if (inst || dis) {
-        R br = rect(x, by, btn_w("Uninstall"), 30);
-        if (w_button(br, "Uninstall", BTN_SOLID, 1)) {
-            if (tutorial_on) tutorial_done = 0;
-            else do_uninstall(m);
+    const char *word = inst ? "Installed" : dis ? "Disabled" : "Not installed";
+    uint32_t stc = inst ? col_rgb(39, 201, 63) : dis ? col_rgb(255, 189, 46) : P.sub;
+    double tw = tx_w(word, 13, 1);
+    int apart = lines > 1 || x + tw + 24 > c.w;
+    double bottom = c.y + c.h - lines * (bh + 6) - (apart ? 28 : 0);
+
+    R desc = rect(c.x, dy, c.w, bottom - dy - 8);
+    if (desc.h > 0) {
+        ui_clip(desc);
+        tx_wrap(desc, m->description[0] ? m->description : "(no description)", 13, P.sub, 0, NULL);
+        ui_unclip();
+    }
+
+    double by = bottom + (apart ? 28 : 0);
+    R sr = apart ? rect(c.x + 16, bottom, c.w - 16, 22) : rect(c.x + c.w - tw, by, tw, bh);
+    tx_in(sr, word, 13, stc, 1, AL_LEFT);
+    double dotx = sr.x - 10, doty = sr.y + sr.h / 2;
+    if (inst || dis) goome_draw_circle(K.c, dotx, doty, 4, stc);
+    else goome_draw_ring(K.c, dotx, doty, 3.4, 1.3, stc);
+
+    x = c.x;
+    for (int i = 0; i < n; i++) {
+        if (i && line[i] != line[i - 1]) x = c.x;
+        R br = rect(x, by + line[i] * (bh + 6), w[i], bh);
+        x += w[i] + 6;
+        if (acts[i] == ACT_INSTALL) {
+            install_r = br;
+            if (w_button(br, labels[i], BTN_ACCENT, !(tutorial_busy || smm_queue_busy()))) run_action(acts[i], m);
+        } else if (!ext[i]) {
+            if (w_button(br, labels[i], BTN_SOLID, 1)) run_action(acts[i], m);
+        } else {
+            if (w_button(br, "", BTN_SOLID, 1)) run_action(acts[i], m);
+            tx_in(rect(br.x, br.y, br.w - 16, br.h), labels[i], 13, P.text, 0, AL_CENTER);
+            ic_ext(rect(br.x + br.w - 22, br.y + (br.h - 10) / 2, 10, 10), P.text);
         }
-        x += br.w + 6;
     }
-    const char *gh = m->source == SMM_SRC_MONKEFORGE ? "MonkeForge" : m->source == SMM_SRC_GEODE ? "Geode" : "Thunderstore";
-    R gr = rect(x, by, btn_w(gh) + 16, 30);
-    if (w_button(gr, "", BTN_SOLID, 1) && !tutorial_on && m->repo_url[0]) smm_open_url(m->repo_url);
-    tx_in(rect(gr.x, gr.y, gr.w - 16, gr.h), gh, 13, P.text, 0, AL_CENTER);
-    ic_ext(rect(gr.x + gr.w - 22, gr.y + 10, 10, 10), P.text);
-    x += gr.w + 6;
-    if (m->source == SMM_SRC_THUNDERSTORE && m->repo_url[0]) {
-        R cr = rect(x, by, btn_w("Changelog") + 16, 30);
-        int cl = w_button(cr, "", BTN_SOLID, 1);
-        tx_in(rect(cr.x, cr.y, cr.w - 16, cr.h), "Changelog", 13, P.text, 0, AL_CENTER);
-        if (cl) {
-            char url[600];
-            snprintf(url, sizeof(url), "%s/changelog/", m->repo_url);
-            smm_open_url(url);
-        }
-        ic_ext(rect(cr.x + cr.w - 22, cr.y + 10, 10, 10), P.text);
-    }
+    ui_unclip();
 }
 
 void panel_mods(R r)
@@ -662,7 +783,8 @@ void panel_mods(R r)
     else if (source == SMM_SRC_THUNDERSTORE) snprintf(src, sizeof(src), "Source: Thunderstore (%s)", community());
     else if (source == SMM_SRC_GEODE) snprintf(src, sizeof(src), "Source: Geode");
     else snprintf(src, sizeof(src), "Source: None");
-    R sb = rect(row.x, row.y, btn_w(src) + 6, 38);
+    double room = row.w - btn_w("Refresh") - btn_w("Install External Mod") - 118;
+    R sb = rect(row.x, row.y, fmin(btn_w(src) + 6, room), 38);
     if (w_button_rd(sb, src, BTN_GHOST, 1, bot)) toggle_source();
     R refresh = rect(sb.x + sb.w + 4, row.y, btn_w("Refresh"), 38);
     if (w_button_rd(refresh, "Refresh", BTN_GHOST, !job_running(&load_job), bot)) refresh_list();
@@ -680,16 +802,27 @@ void panel_mods(R r)
     R ex = rect(ex_x, top.y + 8, ew, 28);
     if (w_button(ex, "Install External Mod", BTN_SOLID, 1)) install_external();
 
-    int right_list = smm_settings.layout == SMM_LAYOUT_R2MODMAN;
-    R lp = right_list ? cut_right(&r, 380) : cut_left(&r, 380);
-    fill(lp, 0, P.alt);
-    if (right_list) {
-        vline(lp.x, lp.y, lp.y + lp.h, col_rgb(55, 55, 55));
-        draw_list(rect(lp.x + 1, lp.y, lp.w - 1, lp.h));
+    int lay = smm_settings.layout;
+    if (lay == SMM_LAYOUT_GRID) {
+        if (selected()) {
+            R dp = cut_right(&r, 320);
+            vline(dp.x, dp.y, dp.y + dp.h, P.border);
+            draw_grid(r);
+            draw_detail(rect(dp.x + 1, dp.y, dp.w - 1, dp.h), 1);
+        } else draw_grid(r);
     } else {
-        vline(lp.x + lp.w - 1, lp.y, lp.y + lp.h, col_rgb(55, 55, 55));
-        draw_list(rect(lp.x, lp.y, lp.w - 1, lp.h));
+        int right_list = lay == SMM_LAYOUT_R2MODMAN;
+        double lw = lay == SMM_LAYOUT_COMPACT ? floor(r.w * 0.58) : lay == SMM_LAYOUT_BIG ? floor(r.w * 0.5) : 380;
+        R lp = right_list ? cut_right(&r, lw) : cut_left(&r, lw);
+        fill(lp, 0, P.alt);
+        if (right_list) {
+            vline(lp.x, lp.y, lp.y + lp.h, col_rgb(55, 55, 55));
+            draw_list(rect(lp.x + 1, lp.y, lp.w - 1, lp.h));
+        } else {
+            vline(lp.x + lp.w - 1, lp.y, lp.y + lp.h, col_rgb(55, 55, 55));
+            draw_list(rect(lp.x, lp.y, lp.w - 1, lp.h));
+        }
+        draw_detail(r, 0);
     }
-    draw_detail(r);
     draw_ctx_menu();
 }
